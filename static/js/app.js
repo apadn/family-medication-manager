@@ -341,6 +341,65 @@ async function refreshAll() {
   await Promise.all([loadList(), renderStats()]);
 }
 
+// ---------- 日期输入（年 4 位，月/日各 2 位） ----------
+function maskDate(raw) {
+  const d = String(raw).replace(/\D/g, "").slice(0, 8);
+  if (!d) return "";
+  let out = d.slice(0, 4);
+  if (d.length > 4) out += "-" + d.slice(4, 6);
+  if (d.length > 6) out += "-" + d.slice(6, 8);
+  return out;
+}
+
+function isValidDate(v) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split("-").map(Number);
+  if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+function initDateFields() {
+  document.querySelectorAll(".date-field").forEach((wrap) => {
+    const text = wrap.querySelector(".date-text");
+    const native = wrap.querySelector(".date-native");
+    if (!text || !native) return;
+
+    text.addEventListener("input", () => {
+      const caretEnd = text.selectionStart === text.value.length;
+      const masked = maskDate(text.value);
+      if (masked !== text.value) {
+        text.value = masked;
+        if (caretEnd) {
+          try { text.setSelectionRange(masked.length, masked.length); } catch (e) { /* ignore */ }
+        }
+      }
+      native.value = isValidDate(text.value) ? text.value : "";
+    });
+
+    text.addEventListener("blur", () => {
+      if (!text.value) return;
+      if (!isValidDate(text.value)) {
+        text.value = "";
+        text.classList.remove("invalid");
+        void text.offsetWidth;
+        text.classList.add("invalid");
+        showToast("日期按 YYYY-MM-DD 填写，年份 4 位", "error");
+      }
+      native.value = isValidDate(text.value) ? text.value : "";
+    });
+
+    text.addEventListener("animationend", () => text.classList.remove("invalid"));
+
+    native.addEventListener("pointerdown", () => {
+      native.value = isValidDate(text.value) ? text.value : "";
+    });
+    native.addEventListener("change", () => {
+      text.value = isValidDate(native.value) ? native.value : "";
+    });
+  });
+}
+
 // ---------- 表单 ----------
 function openForm(med) {
   $("formTitle").textContent = med ? "编辑药品" : "添加药品";
@@ -524,6 +583,7 @@ function bindEvents() {
   $("btnChangePwd").addEventListener("click", () => Auth.changePassword());
 
   // 药品图片上传（手机拍照，本地存储，不经第三方 API）
+  initDateFields();
   $("fImageFile").addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;

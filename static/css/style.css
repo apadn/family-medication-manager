@@ -1495,3 +1495,90 @@ input.switch:checked::after { transform: translateX(20px); }
   .auth-switch { font-size: 12px; margin-top: 10px; padding: 8px; }
   .auth-version { font-size: 10.5px; margin-top: 16px; }
 }
+
+/* ==========================================================================
+   日期输入与图片上传控件
+   ========================================================================== */
+
+.date-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.med-form .date-field .date-text {
+  width: 100%;
+  padding-right: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-btn {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--label-3);
+  transition: background 0.15s, color 0.15s;
+}
+.date-btn svg { width: 18px; height: 18px; pointer-events: none; }
+.date-btn:active { background: var(--fill); color: var(--label-2); }
+
+.date-btn .date-native {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* 拍照 / 选图 按钮：label 被 .med-form label 的 grid 规则压成竖排，这里拉回横排 */
+.med-form label.file-btn,
+.settings-form label.file-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.med-form label.file-btn > input[type="file"],
+.settings-form label.file-btn > input[type="file"] { display: none; }
+
+.img-uploader { align-items: center; }
+.img-actions { flex: 0 1 auto; }
+
+@media (min-width: 900px) {
+  .date-btn { width: 24px; height: 24px; right: 4px; border-radius: 5px; }
+  .date-btn svg { width: 15px; height: 15px; }
+  .date-btn .date-native { width: 26px; height: 26px; border-radius: 5px; }
+  .med-form .date-field .date-text { padding-right: 32px; }
+  .img-preview { width: 60px; height: 60px; border-radius: 8px; }
+}
+
+.med-form .date-text.invalid {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(255, 59, 48, 0.16);
+  animation: fieldShake 0.3s ease;
+}
+
+@keyframes fieldShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
