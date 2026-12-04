@@ -76,6 +76,7 @@ function closeModal(id) {
 }
 
 const STATUS_TEXT = { normal: "正常", expiring: "临期", expired: "已过期", finished: "已用完", unknown: "无有效期" };
+const STATUS_TITLE = { all: "全部药品", normal: "正常", expiring: "临期", expired: "已过期" };
 
 function expiryText(med) {
   if (med.status === "finished") return "已用完";
@@ -159,6 +160,8 @@ const Auth = {
     $("appRoot").hidden = false;
     $("userNameLabel").textContent = username || "—";
     $("accountAvatar").textContent = (username || "?").slice(0, 1);
+    $("sidebarName").textContent = username || "—";
+    $("sidebarAvatar").textContent = (username || "?").slice(0, 1);
     refreshAll();
   },
 
@@ -300,7 +303,24 @@ async function renderStats() {
     $("statExpiring").textContent = s.expiring;
     $("statExpired").textContent = s.expired;
     $("statQty").textContent = s.total_quantity;
+    const nav = { navAll: s.total, navNormal: s.normal, navExpiring: s.expiring, navExpired: s.expired };
+    Object.keys(nav).forEach((id) => { const el = $(id); if (el) el.textContent = nav[id]; });
+    const summary = $("sidebarSummary");
+    if (summary) summary.textContent = `共 ${s.total} 种 · ${s.total_quantity} 件`;
   } catch (e) { /* ignore */ }
+}
+
+function setStatus(value) {
+  state.statusFilter = value;
+  document.querySelectorAll("#statusFilter .seg").forEach((b) => {
+    b.classList.toggle("active", b.dataset.status === value);
+  });
+  document.querySelectorAll("#sidebarNav .nav-item").forEach((b) => {
+    b.classList.toggle("active", b.dataset.status === value);
+  });
+  const title = $("macTitle");
+  if (title) title.textContent = STATUS_TITLE[value] || "全部药品";
+  loadList();
 }
 
 async function loadList() {
@@ -493,9 +513,10 @@ function bindEvents() {
   $("authForm").addEventListener("submit", (e) => Auth.submit(e));
   $("authSwitch").addEventListener("click", () => Auth.show(Auth.mode === "login" ? "register" : "login"));
 
-  $("btnScan").addEventListener("click", openScan);
-  $("btnAdd").addEventListener("click", () => openForm(null));
+  document.querySelectorAll(".js-scan").forEach((b) => b.addEventListener("click", openScan));
+  document.querySelectorAll(".js-add").forEach((b) => b.addEventListener("click", () => openForm(null)));
   $("btnSettings").addEventListener("click", openSettings);
+  $("btnAccount").addEventListener("click", openSettings);
   $("btnCancelForm").addEventListener("click", () => closeModal("formModal"));
   $("medForm").addEventListener("submit", submitForm);
   $("settingsForm").addEventListener("submit", saveSettings);
@@ -538,32 +559,36 @@ function bindEvents() {
     });
   });
 
-  // 搜索（防抖）
+  // 搜索（防抖，桌面与移动两个输入框同步）
   let searchTimer = null;
-  $("searchInput").addEventListener("input", (e) => {
-    const val = e.target.value.trim();
-    $("clearSearch").hidden = !val;
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      state.keyword = val;
-      loadList();
-    }, 280);
+  const searchInputs = [$("searchInput"), $("searchInputMac")].filter(Boolean);
+  searchInputs.forEach((input) => {
+    input.addEventListener("input", (e) => {
+      const val = e.target.value;
+      searchInputs.forEach((other) => { if (other !== e.target) other.value = val; });
+      $("clearSearch").hidden = !val.trim();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        state.keyword = val.trim();
+        loadList();
+      }, 280);
+    });
   });
   $("clearSearch").addEventListener("click", () => {
-    $("searchInput").value = "";
+    searchInputs.forEach((input) => { input.value = ""; });
     $("clearSearch").hidden = true;
     state.keyword = "";
     loadList();
   });
 
-  // 状态筛选
+  // 状态筛选：移动端分段控件 + 桌面侧边栏，两者共用 setStatus
   $("statusFilter").addEventListener("click", (e) => {
     const btn = e.target.closest(".seg");
-    if (!btn) return;
-    document.querySelectorAll("#statusFilter .seg").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    state.statusFilter = btn.dataset.status;
-    loadList();
+    if (btn) setStatus(btn.dataset.status);
+  });
+  $("sidebarNav").addEventListener("click", (e) => {
+    const btn = e.target.closest(".nav-item");
+    if (btn) setStatus(btn.dataset.status);
   });
 
   // 排序
@@ -668,6 +693,7 @@ async function loadVersion() {
     const h = await API.health();
     if (h && h.version) {
       $("versionLabel").textContent = "v" + h.version;
+      $("sidebarVersion").textContent = "v" + h.version;
       $("authVersion").textContent = "版本 v" + h.version;
     }
   } catch (e) { /* 取不到就沿用 HTML 里的兜底值 */ }

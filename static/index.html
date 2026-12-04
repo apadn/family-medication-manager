@@ -103,69 +103,124 @@
 
 <!-- ========== 主界面 ========== -->
 <div id="appRoot" hidden>
-  <header class="app-header">
-    <div class="header-inner">
-      <div class="brand">
-        <div class="brand-logo"><svg><use href="#i-pills"/></svg></div>
-        <div class="brand-text">
-          <div class="brand-line">
-            <h1>家庭药品管理</h1>
-            <span class="version-chip" id="versionLabel">v1.1.0</span>
-          </div>
-          <p class="subtitle">扫码入库 · 智能提醒 · 随时盘点</p>
-        </div>
+
+  <!-- macOS 侧边栏（仅桌面） -->
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <div class="sidebar-logo"><svg><use href="#i-pills"/></svg></div>
+      <div class="sidebar-brand">
+        <span class="sidebar-title">家庭药品管理</span>
+        <span class="sidebar-ver" id="sidebarVersion">v1.2.0</span>
       </div>
-      <button class="icon-btn" id="btnSettings" aria-label="设置">
-        <svg><use href="#i-gear"/></svg>
+    </div>
+
+    <div class="sidebar-label">药箱</div>
+    <nav class="sidebar-nav" id="sidebarNav">
+      <button class="nav-item active" data-status="all">
+        <svg><use href="#i-box"/></svg><span class="nav-text">全部药品</span><em id="navAll">0</em>
+      </button>
+      <button class="nav-item" data-status="normal">
+        <span class="dot normal"></span><span class="nav-text">正常</span><em id="navNormal">0</em>
+      </button>
+      <button class="nav-item" data-status="expiring">
+        <span class="dot expiring"></span><span class="nav-text">临期</span><em id="navExpiring">0</em>
+      </button>
+      <button class="nav-item" data-status="expired">
+        <span class="dot expired"></span><span class="nav-text">已过期</span><em id="navExpired">0</em>
+      </button>
+    </nav>
+
+    <div class="sidebar-summary" id="sidebarSummary">共 0 种 · 0 件</div>
+
+    <div class="sidebar-foot">
+      <button class="account-chip" id="btnAccount">
+        <span class="account-avatar sm" id="sidebarAvatar">A</span>
+        <span class="account-name" id="sidebarName">—</span>
+        <svg class="chip-gear"><use href="#i-gear"/></svg>
       </button>
     </div>
+  </aside>
 
-    <div class="stats" id="stats">
-      <div class="stat"><span class="stat-num" id="statTotal">0</span><span class="stat-label">药品总数</span></div>
-      <div class="stat warn"><span class="stat-num" id="statExpiring">0</span><span class="stat-label">临期</span></div>
-      <div class="stat danger"><span class="stat-num" id="statExpired">0</span><span class="stat-label">已过期</span></div>
-      <div class="stat"><span class="stat-num" id="statQty">0</span><span class="stat-label">总数量</span></div>
-    </div>
-  </header>
+  <div class="main-col">
 
-  <main class="container">
-    <div class="toolbar">
-      <div class="search-box">
-        <svg class="search-icon"><use href="#i-search"/></svg>
-        <input type="text" id="searchInput" placeholder="名称 / 条码 / 追溯码" />
-        <button class="clear-btn" id="clearSearch" hidden aria-label="清空">×</button>
+    <!-- iOS 头部（仅移动） -->
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-logo"><svg><use href="#i-pills"/></svg></div>
+          <div class="brand-text">
+            <div class="brand-line">
+              <h1>家庭药品管理</h1>
+              <span class="version-chip" id="versionLabel">v1.2.0</span>
+            </div>
+            <p class="subtitle">扫码入库 · 智能提醒 · 随时盘点</p>
+          </div>
+        </div>
+        <button class="icon-btn" id="btnSettings" aria-label="设置">
+          <svg><use href="#i-gear"/></svg>
+        </button>
       </div>
-      <div class="toolbar-actions">
-        <button class="btn primary" id="btnScan"><svg><use href="#i-scan"/></svg>扫一扫</button>
-        <button class="btn tonal" id="btnAdd"><svg><use href="#i-plus"/></svg>添加</button>
+
+      <div class="stats" id="stats">
+        <div class="stat"><span class="stat-num" id="statTotal">0</span><span class="stat-label">药品总数</span></div>
+        <div class="stat warn"><span class="stat-num" id="statExpiring">0</span><span class="stat-label">临期</span></div>
+        <div class="stat danger"><span class="stat-num" id="statExpired">0</span><span class="stat-label">已过期</span></div>
+        <div class="stat"><span class="stat-num" id="statQty">0</span><span class="stat-label">总数量</span></div>
+      </div>
+    </header>
+
+    <!-- macOS 工具栏（仅桌面） -->
+    <div class="mac-toolbar">
+      <h2 id="macTitle">全部药品</h2>
+      <div class="mac-tools">
+        <div class="mac-search">
+          <svg class="search-icon"><use href="#i-search"/></svg>
+          <input type="text" id="searchInputMac" class="js-search" placeholder="搜索名称、条码或追溯码" />
+        </div>
+        <button class="mbtn js-scan"><svg><use href="#i-scan"/></svg>扫一扫</button>
+        <button class="mbtn primary js-add"><svg><use href="#i-plus"/></svg>添加</button>
       </div>
     </div>
 
-    <div class="filterbar">
-      <div class="segmented" id="statusFilter">
-        <button class="seg active" data-status="all">全部</button>
-        <button class="seg" data-status="normal">正常</button>
-        <button class="seg" data-status="expiring">临期</button>
-        <button class="seg" data-status="expired">已过期</button>
+    <main class="container">
+      <div class="toolbar">
+        <div class="search-box">
+          <svg class="search-icon"><use href="#i-search"/></svg>
+          <input type="text" id="searchInput" class="js-search" placeholder="名称 / 条码 / 追溯码" />
+          <button class="clear-btn" id="clearSearch" hidden aria-label="清空">×</button>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn primary js-scan" id="btnScan"><svg><use href="#i-scan"/></svg>扫一扫</button>
+          <button class="btn tonal js-add" id="btnAdd"><svg><use href="#i-plus"/></svg>添加</button>
+        </div>
       </div>
-      <div class="sort-box">
-        <select id="sortSelect">
-          <option value="expiry">有效期</option>
-          <option value="name">名称</option>
-          <option value="added">添加时间</option>
-        </select>
-        <svg class="sort-chevron"><use href="#i-chevrons"/></svg>
-        <button class="order-btn" id="orderBtn" data-order="asc" aria-label="切换升降序">↑</button>
-      </div>
-    </div>
 
-    <div class="med-list" id="medList"></div>
-    <div class="empty-state" id="emptyState" hidden>
-      <div class="empty-icon"><svg><use href="#i-box"/></svg></div>
-      <p class="empty-title">还没有药品记录</p>
-      <p class="empty-hint">点击「扫一扫」或「添加」，开始建立家庭药箱</p>
-    </div>
-  </main>
+      <div class="filterbar">
+        <div class="segmented" id="statusFilter">
+          <button class="seg active" data-status="all">全部</button>
+          <button class="seg" data-status="normal">正常</button>
+          <button class="seg" data-status="expiring">临期</button>
+          <button class="seg" data-status="expired">已过期</button>
+        </div>
+        <div class="sort-box">
+          <select id="sortSelect">
+            <option value="expiry">有效期</option>
+            <option value="name">名称</option>
+            <option value="added">添加时间</option>
+          </select>
+          <svg class="sort-chevron"><use href="#i-chevrons"/></svg>
+          <button class="order-btn" id="orderBtn" data-order="asc" aria-label="切换升降序">↑</button>
+        </div>
+      </div>
+
+      <div class="med-list" id="medList"></div>
+      <div class="empty-state" id="emptyState" hidden>
+        <div class="empty-icon"><svg><use href="#i-box"/></svg></div>
+        <p class="empty-title">还没有药品记录</p>
+        <p class="empty-hint">点击「扫一扫」或「添加」，开始建立家庭药箱</p>
+      </div>
+    </main>
+  </div>
 </div>
 
 <!-- ========== 扫码 ========== -->

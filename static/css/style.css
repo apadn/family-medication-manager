@@ -1053,3 +1053,445 @@ input.switch:checked::after { transform: translateX(20px); }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
 }
+
+/* ==========================================================================
+   macOS 桌面版（≥900px）：侧边栏 + 工具栏 + 表格化列表
+   移动端仍走上面的 iOS 规则
+   ========================================================================== */
+
+.sidebar, .mac-toolbar { display: none; }
+
+@media (min-width: 900px) {
+  :root {
+    --bg: #ececec;
+    --window: #ffffff;
+    --hairline: rgba(0, 0, 0, 0.09);
+    --control-border: rgba(0, 0, 0, 0.13);
+  }
+
+  html, body { height: 100%; overflow: hidden; }
+
+  #appRoot {
+    display: grid;
+    grid-template-columns: 236px minmax(0, 1fr);
+    height: 100vh;
+  }
+
+  .app-header { display: none; }
+
+  /* ---------- 侧边栏 ---------- */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 10px 10px;
+    background: rgba(246, 246, 246, 0.74);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    border-right: 1px solid var(--hairline);
+    overflow: hidden;
+  }
+
+  .sidebar-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 2px 6px 14px;
+  }
+
+  .sidebar-logo {
+    width: 27px;
+    height: 27px;
+    flex: none;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    background: linear-gradient(160deg, #4cd964, #248a3d);
+    box-shadow: 0 1px 3px rgba(52, 199, 89, 0.35);
+  }
+  .sidebar-logo svg { width: 15px; height: 15px; }
+
+  .sidebar-brand { display: grid; gap: 1px; min-width: 0; }
+  .sidebar-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .sidebar-ver {
+    font-size: 10.5px;
+    color: var(--label-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sidebar-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--label-2);
+    letter-spacing: 0.03em;
+    padding: 2px 8px 5px;
+  }
+
+  .sidebar-nav { display: grid; gap: 1px; }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    height: 28px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--label);
+    font-size: 13px;
+    font-weight: 400;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.14s ease;
+  }
+  .nav-item svg { width: 15px; height: 15px; flex: none; color: var(--label-2); }
+  .nav-item .nav-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item em {
+    margin-left: auto;
+    font-style: normal;
+    font-size: 11px;
+    color: var(--label-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .nav-item:hover { background: rgba(0, 0, 0, 0.055); }
+  .nav-item.active { background: var(--tint-soft); font-weight: 590; }
+  .nav-item.active svg { color: var(--tint-press); }
+
+  .dot { width: 8px; height: 8px; margin: 0 3.5px; border-radius: 50%; flex: none; }
+  .dot.normal { background: var(--tint); }
+  .dot.expiring { background: var(--orange); }
+  .dot.expired { background: var(--red); }
+
+  .sidebar-summary {
+    margin: 10px 8px 0;
+    font-size: 11px;
+    color: var(--label-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sidebar-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .account-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 7px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    cursor: pointer;
+    transition: background 0.14s ease;
+  }
+  .account-chip:hover { background: rgba(0, 0, 0, 0.055); }
+  .account-avatar.sm { width: 22px; height: 22px; font-size: 11px; flex: none; }
+  .account-chip .account-name {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 500;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chip-gear { width: 15px; height: 15px; flex: none; color: var(--label-3); }
+
+  /* ---------- 主区 ---------- */
+  .main-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    height: 100vh;
+    background: var(--window);
+    overflow: hidden;
+  }
+
+  .mac-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: none;
+    height: 52px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--hairline);
+    background: rgba(255, 255, 255, 0.86);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    z-index: 3;
+  }
+
+  .mac-toolbar h2 {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    white-space: nowrap;
+  }
+
+  .mac-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+  .mac-search { position: relative; display: flex; align-items: center; width: 214px; }
+  .mac-search .search-icon { left: 8px; width: 13px; height: 13px; color: var(--label-3); }
+  .mac-search input {
+    width: 100%;
+    height: 28px;
+    padding: 0 9px 0 27px;
+    border: 1px solid var(--control-border);
+    border-radius: 6px;
+    background: var(--surface);
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  }
+  .mac-search input::placeholder { color: var(--label-3); }
+  .mac-search input:focus { border-color: var(--tint); box-shadow: 0 0 0 3px var(--tint-soft); }
+
+  .mbtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 11px;
+    border: 1px solid var(--control-border);
+    border-radius: 6px;
+    background: #ffffff;
+    color: var(--label);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s ease, filter 0.14s ease;
+  }
+  .mbtn svg { width: 13px; height: 13px; flex: none; }
+  .mbtn:hover { background: #f5f5f5; }
+  .mbtn:active { background: #ececec; }
+  .mbtn.primary { background: var(--tint); border-color: transparent; color: #fff; }
+  .mbtn.primary:hover { filter: brightness(1.04); background: var(--tint); }
+  .mbtn.primary:active { filter: brightness(0.96); }
+
+  /* ---------- 内容 ---------- */
+  .container {
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    margin: 0;
+    padding: 14px 16px 26px;
+    overflow-y: auto;
+  }
+
+  .main-col::-webkit-scrollbar,
+  .container::-webkit-scrollbar { width: 11px; }
+  .main-col::-webkit-scrollbar-thumb,
+  .container::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.2);
+    border: 3px solid transparent;
+    border-radius: 6px;
+    background-clip: content-box;
+  }
+
+  .toolbar { display: none; }
+
+  .filterbar { margin: 0 0 12px; justify-content: flex-end; }
+  .segmented { display: none; }
+  /* 排序做成一个 macOS 分段控件 */
+  .sort-box {
+    gap: 0;
+    padding: 2px;
+    height: 28px;
+    border: 1px solid var(--control-border);
+    border-radius: 7px;
+    background: var(--surface);
+  }
+  .sort-box select {
+    height: 22px;
+    padding: 0 20px 0 6px;
+    border: none;
+    border-radius: 5px;
+    background: none;
+    font-size: 12px;
+  }
+  .sort-box select:hover { background: rgba(0, 0, 0, 0.05); }
+  .order-btn {
+    width: 24px;
+    height: 22px;
+    border: none;
+    border-left: 1px solid var(--hairline);
+    border-radius: 0 5px 5px 0;
+    background: none;
+    color: var(--label-2);
+    font-size: 12px;
+  }
+  .order-btn:hover { background: rgba(0, 0, 0, 0.05); }
+  .sort-chevron { right: 34px; width: 11px; height: 11px; color: var(--label-3); }
+
+  /* 表格化卡片 */
+  .med-list { gap: 8px; margin-top: 0; }
+
+  .med-card {
+    padding: 11px 13px 9px;
+    border: 1px solid rgba(0, 0, 0, 0.085);
+    border-radius: 10px;
+    box-shadow: none;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .med-card:hover { border-color: rgba(0, 0, 0, 0.16); }
+
+  .med-thumb { width: 44px; height: 44px; border-radius: 8px; }
+  .med-name { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; gap: 5px; }
+  .med-spec { font-size: 12px; }
+  .badge { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; }
+  .med-meta { margin-top: 5px; font-size: 12px; gap: 4px 10px; }
+  .med-remark { margin-top: 6px; padding: 6px 8px; font-size: 12px; }
+  .med-bottom { margin-top: 8px; padding-top: 8px; }
+
+  .qty-control { padding: 1px; border-radius: 6px; background: rgba(0, 0, 0, 0.05); }
+  .qty-btn { width: 26px; height: 22px; font-size: 14px; border-radius: 5px; }
+  .qty-num { min-width: 26px; font-size: 13px; }
+  .med-actions button { width: 28px; height: 28px; border-radius: 6px; color: var(--label-2); }
+  .med-actions button:hover { color: var(--label); }
+  .med-actions button svg { width: 16px; height: 16px; }
+
+  .empty-state { margin-top: 64px; }
+  .empty-icon { width: 56px; height: 56px; padding: 13px; border-radius: 14px; border: 1px solid var(--hairline); box-shadow: none; background: var(--surface-2); }
+  .empty-title { font-size: 14px; }
+  .empty-hint { font-size: 12.5px; }
+
+  /* ---------- 弹层：macOS sheet ---------- */
+  .modal { align-items: center; }
+  .modal-content {
+    max-width: 540px;
+    max-height: 84vh;
+    border-radius: 12px;
+    padding: 0 20px 18px;
+    border: 1px solid var(--hairline);
+    box-shadow: 0 26px 68px rgba(0, 0, 0, 0.3);
+    animation: macSheet 0.28s var(--spring) both;
+  }
+  @keyframes macSheet {
+    from { opacity: 0; transform: translateY(-12px) scale(0.992); }
+    to { opacity: 1; transform: none; }
+  }
+  .grabber { display: none; }
+  .modal-header { position: static; padding: 15px 0 12px; background: transparent; }
+  .modal-header h2 { font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }
+  .close-btn { width: 22px; height: 22px; }
+
+  .group { padding: 12px 14px; border-radius: 10px; border: 1px solid rgba(0, 0, 0, 0.055); margin-bottom: 12px; }
+  .group-title { font-size: 11.5px; margin-bottom: 8px; }
+
+  .med-form label,
+  .settings-form label:not(.switch-row) { font-size: 11.5px; gap: 4px; }
+
+  .med-form input,
+  .med-form select,
+  .med-form textarea,
+  .settings-form input,
+  .settings-form textarea {
+    font-size: 13px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--control-border);
+    background: var(--surface);
+  }
+  .med-form input:focus,
+  .med-form select:focus,
+  .med-form textarea:focus,
+  .settings-form input:focus,
+  .settings-form textarea:focus {
+    background: var(--surface);
+    border-color: var(--tint);
+    box-shadow: 0 0 0 3px var(--tint-soft);
+  }
+
+  .form-grid { gap: 10px; }
+  .field-hint { font-size: 11px; margin-top: 6px; }
+
+  .btn { height: 28px; padding: 0 12px; border-radius: 6px; font-size: 12.5px; }
+  .btn svg { width: 13px; height: 13px; }
+  .btn.primary { box-shadow: none; }
+  .btn.small { height: 26px; font-size: 12px; border-radius: 5px; }
+  .form-actions .btn { min-width: 72px; }
+  .form-actions { gap: 8px; padding-top: 2px; }
+
+  input.switch { width: 40px; height: 24px; }
+  input.switch::after { width: 20px; height: 20px; }
+  input.switch:checked::after { transform: translateX(16px); }
+  .switch-row { font-size: 13px !important; padding: 5px 0; }
+
+  .account-name { font-size: 13px; }
+  .account-avatar { width: 34px; height: 34px; font-size: 14px; }
+  .password-block input { height: 28px; font-size: 12.5px; }
+  .password-block .btn { height: 28px; }
+
+  .scan-manual input { height: 30px; font-size: 13px; background: var(--surface); border: 1px solid var(--control-border); }
+
+  .toast { bottom: 24px; border-radius: 10px; font-size: 12.5px; padding: 10px 14px; }
+}
+
+/* 宽屏：列表走两列，减少横向空档 */
+@media (min-width: 1240px) {
+  .container { padding: 16px 20px 30px; }
+  .med-list { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  .med-card { display: flex; flex-direction: column; }
+  .med-card .med-bottom { margin-top: auto; }
+}
+
+@media (min-width: 900px) and (prefers-color-scheme: dark) {
+  :root {
+    --window: #1e1e1e;
+    --hairline: rgba(255, 255, 255, 0.1);
+    --control-border: rgba(255, 255, 255, 0.14);
+  }
+  .sidebar { background: rgba(40, 40, 42, 0.74); }
+  .mac-toolbar { background: rgba(30, 30, 30, 0.86); }
+  .mbtn { background: #3a3a3c; }
+  .mbtn:hover { background: #454547; }
+  .mbtn:active { background: #2f2f31; }
+  .mac-search input { background: #2c2c2e; }
+  .qty-control { background: rgba(255, 255, 255, 0.08); }
+  .nav-item:hover, .account-chip:hover { background: rgba(255, 255, 255, 0.08); }
+  .med-card:hover { border-color: rgba(255, 255, 255, 0.22); }
+  .container::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.24); }
+}
+
+/* 登录窗在桌面按 macOS 居中小窗处理 */
+@media (min-width: 900px) {
+  .auth-sheet {
+    max-width: 344px;
+    padding: 26px 26px 22px;
+    background: var(--window);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    box-shadow: 0 22px 56px rgba(0, 0, 0, 0.16);
+  }
+  .auth-logo { width: 52px; height: 52px; border-radius: 12px; margin-bottom: 16px; }
+  .auth-logo-icon { width: 26px; height: 26px; }
+  .auth-title { font-size: 17px; letter-spacing: -0.01em; }
+  .auth-sub { font-size: 12.5px; margin-top: 4px; }
+  .auth-form { margin-top: 18px; gap: 10px; }
+  .auth-field { gap: 4px; }
+  .auth-field label { font-size: 11px; padding-left: 1px; }
+  .auth-field input {
+    height: 30px;
+    padding: 0 9px;
+    font-size: 13px;
+    border-radius: 6px;
+    border: 1px solid var(--control-border);
+    background: var(--surface);
+  }
+  .auth-submit { height: 30px; margin-top: 4px; border-radius: 6px; font-size: 13px; }
+  .auth-error { font-size: 11.5px; }
+  .auth-hint { font-size: 11px; margin-top: 12px; }
+  .auth-switch { font-size: 12px; margin-top: 10px; padding: 8px; }
+  .auth-version { font-size: 10.5px; margin-top: 16px; }
+}
