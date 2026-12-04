@@ -19,6 +19,14 @@
 ## 快速开始（Docker）
 
 ```bash
+docker run -d --name family-medication-manager -p 8000:8000 \
+  -v "$PWD/data:/app/data" --restart unless-stopped \
+  ghcr.io/apadn/family-medication-manager:latest
+```
+
+也可以从源码构建：
+
+```bash
 # 1. 进入项目目录
 cd 家庭药品管理系统
 
@@ -192,3 +200,7 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | POST | `/api/notify/run-check` | 立即执行过期检查 |
 
 交互式 API 文档：`http://localhost:8000/docs`
+
+## 许可证
+
+[MIT](LICENSE)
