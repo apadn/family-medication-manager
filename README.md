@@ -4,6 +4,7 @@
 
 ## 功能特性
 
+- **账号登录**：首次访问需注册账号，未登录无法查看或修改任何药品数据；密码加盐哈希（scrypt）保存，不存明文。
 - **多种入库方式**：扫描药品包装上的**追溯码 / 商品条形码**（手机摄像头），或手动输入编码与药品名称。
 - **药品信息查询**：优先请求外部药品数据 API，回退内置常见药品库；自动回填名称、规格、生产厂家、来源、日期、图片等。
 - **库存管理**：直观展示每种药品的库存数量、有效期、剩余天数，临期（默认 ≤60 天）标黄、过期标红。
@@ -29,6 +30,8 @@ docker compose up -d --build
 #    手机：http://<电脑局域网IP>:8000   （需与电脑同一 WiFi）
 ```
 
+首次打开会要求创建账号，注册后自动登录。
+
 > 手机扫码需要浏览器授权摄像头权限。若通过 HTTP（非 localhost）访问，部分浏览器要求 HTTPS 才能调用摄像头；可在手机上用 Chrome / Safari 打开并允许权限，或用反向代理加 HTTPS。
 
 ### 常用命令
@@ -39,14 +42,23 @@ docker compose restart          # 重启
 docker compose down             # 停止并移除容器（数据保留在 ./data）
 ```
 
+## 账号
+
+- 首次访问为注册页，创建账号后进入主界面；之后每次打开需登录。
+- 同一台设备上的账号共用同一个家庭药箱，药品不按账号隔离。
+- 登录状态保存在 HttpOnly Cookie 中，有效期 30 天。
+- 改密码：设置 → 账号 → 输入当前密码与新密码，其它设备的登录会同时失效。
+
 ## 数据持久化
 
 - 数据库文件：`./data/medication.db`
 - 配置（通知渠道、提醒规则等）保存在数据库 `settings` 表
+- 账号与会话保存在 `users`、`auth_sessions` 表
 - 备份：直接复制 `./data/medication.db` 即可
 
 ## 使用说明
 
+0. **注册登录**：首次打开创建账号，之后用该账号登录。
 1. **扫码入库**：点「📷 扫一扫」→ 摄像头对准药品追溯码或条形码 → 自动查询并预填 → 确认保存。
 2. **手动添加**：点「＋ 手动添加」填写信息。
 3. **检索**：顶部搜索框输入药品名称 / 条码 / 追溯码。
@@ -128,9 +140,11 @@ https://your-api.com/drug?code={code}
 │   ├── models.py            # ORM 模型
 │   ├── schemas.py           # 请求/响应模型
 │   ├── routers/
+│   │   ├── auth.py          # 注册 / 登录 / 登出 / 改密码
 │   │   ├── medications.py   # 药品 CRUD / 检索 / 排序 / 统计
 │   │   └── lookup.py        # 药品查询 / 设置 / 通知
 │   ├── services/
+│   │   ├── auth.py          # 密码哈希与会话校验
 │   │   ├── drug_lookup.py   # 外部 API + 内置库查询
 │   │   ├── notifier.py      # Bark / Webhook
 │   │   ├── settings_store.py
@@ -153,8 +167,15 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ## API 概览
 
+除 `/api/auth/register`、`/api/auth/login`、`/api/auth/state`、`/api/health` 外，所有接口都需要登录。
+
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
+| GET | `/api/auth/state` | 是否已有账号、当前登录状态 |
+| POST | `/api/auth/register` | 注册并登录 |
+| POST | `/api/auth/login` | 登录 |
+| POST | `/api/auth/logout` | 退出登录 |
+| POST | `/api/auth/password` | 修改密码 |
 | GET | `/api/medications` | 列表（q/status/sort/order 参数） |
 | GET | `/api/medications/stats` | 统计概览 |
 | POST | `/api/medications` | 新增 |

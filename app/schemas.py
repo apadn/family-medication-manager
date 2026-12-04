@@ -120,3 +120,27 @@ class SettingsOut(BaseModel):
     webhook_url: str = ""
     drug_lookup_api: str = ""
     openfda_enabled: bool = True
+
+
+class RegisterIn(BaseModel):
+    username: str
+    password: str
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class PasswordChangeIn(BaseModel):
+    old_password: str
+    new_password: str
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    created_at: Optional[datetime] = None
+    last_login_at: Optional[datetime] = None

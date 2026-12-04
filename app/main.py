@@ -4,13 +4,14 @@ import os
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .database import init_db
-from .routers import lookup, medications
+from .routers import auth, lookup, medications
+from .services import auth as auth_service
 from .services.scheduler import shutdown_scheduler, start_scheduler
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -36,10 +37,30 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="家庭药品管理系统",
     description="扫码/手动录入家庭药品，管理库存、有效期与临期提醒。",
-    version="1.1.0",
+    version=__version__,
     lifespan=lifespan,
 )
 
+# 无需登录即可访问的接口（登录页要用的那几个）
+_PUBLIC_API = {
+    "/api/health",
+    "/api/auth/state",
+    "/api/auth/login",
+    "/api/auth/register",
+    "/api/auth/logout",
+}
+
+# 除白名单外，所有 /api/* 都要先登录；未登录返回 401，前端据此弹登录页
+@app.middleware("http")
+async def require_login(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/") and path not in _PUBLIC_API:
+        if not auth_service.user_from_token(request.cookies.get(auth_service.COOKIE_NAME)):
+            return JSONResponse({"detail": "请先登录"}, status_code=401)
+    return await call_next(request)
+
+
+app.include_router(auth.router)
 app.include_router(medications.router)
 app.include_router(lookup.router)
 

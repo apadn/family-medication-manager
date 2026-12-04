@@ -2,41 +2,142 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0e9f6e" />
-  <title>家庭药品管理系统</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>家庭药品管理</title>
   <link rel="stylesheet" href="/static/css/style.css" />
 </head>
 <body>
+
+<!-- SF Symbols 风格图标 -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-pills" viewBox="0 0 24 24">
+    <path d="M10.5 3.5a4.6 4.6 0 0 1 6.5 6.5l-6 6a4.6 4.6 0 0 1-6.5-6.5l6-6Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>
+    <path d="M7.2 6.8l6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M13.5 17.5h7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24">
+    <path d="M4 7.5h16M4 16.5h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="9" cy="7.5" r="2.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.8"/>
+    <circle cx="15.5" cy="16.5" r="2.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.8"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 24 24">
+    <circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M15 15l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24">
+    <path d="M4 8.5V6a2 2 0 0 1 2-2h2.5M20 8.5V6a2 2 0 0 0-2-2h-2.5M4 15.5V18a2 2 0 0 0 2 2h2.5M20 15.5V18a2 2 0 0 1-2 2h-2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    <path d="M4 12h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24">
+    <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-chevrons" viewBox="0 0 24 24">
+    <path d="M8 9.5l4-4 4 4M8 14.5l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9" fill="currentColor" opacity="0.14"/>
+    <path d="M9 9l6 6M15 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+    <path d="M8 12.3l2.7 2.7L16 9.7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-box" viewBox="0 0 24 24">
+    <path d="M3.5 8.5 12 4l8.5 4.5v7L12 20l-8.5-4.5v-7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+    <path d="M3.5 8.5 12 13l8.5-4.5M12 13v7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24">
+    <path d="M15 5.5H18A1.5 1.5 0 0 1 19.5 7v10A1.5 1.5 0 0 1 18 18.5h-3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M10 8.5 6 12l4 3.5M6 12h9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24">
+    <path d="M4.5 19.5h3.2l9.6-9.6a2.2 2.2 0 0 0-3.2-3.2L4.5 16.3v3.2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M13.4 7.6l3 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24">
+    <path d="M5.5 7h13M9.5 7V5.5h5V7M7 7l.8 11a1.5 1.5 0 0 0 1.5 1.4h5.4A1.5 1.5 0 0 0 16.2 18L17 7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-open" viewBox="0 0 24 24">
+    <path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h3.6l1.6 2H19a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-10Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24">
+    <path d="M8 9H5V6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M5.2 9.2A7.2 7.2 0 1 1 5 14.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<!-- ========== 登录 / 注册 ========== -->
+<div class="auth-screen" id="authScreen" hidden>
+  <div class="auth-sheet">
+    <div class="auth-logo">
+      <svg class="auth-logo-icon"><use href="#i-pills"/></svg>
+    </div>
+    <h1 class="auth-title" id="authTitle">欢迎使用</h1>
+    <p class="auth-sub" id="authSub">请登录你的账号</p>
+
+    <form class="auth-form" id="authForm" novalidate>
+      <div class="auth-field">
+        <label for="authUser">账号</label>
+        <input id="authUser" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="请输入账号" />
+      </div>
+      <div class="auth-field">
+        <label for="authPass">密码</label>
+        <input id="authPass" type="password" autocomplete="current-password" placeholder="请输入密码" />
+      </div>
+      <div class="auth-field" id="authConfirmWrap" hidden>
+        <label for="authPass2">确认密码</label>
+        <input id="authPass2" type="password" autocomplete="new-password" placeholder="再次输入密码" />
+      </div>
+      <p class="auth-error" id="authError" hidden></p>
+      <button class="auth-submit" id="authSubmit" type="submit">登录</button>
+    </form>
+
+    <p class="auth-hint" id="authHint" hidden></p>
+    <button class="auth-switch" id="authSwitch" type="button" hidden>注册新账号</button>
+    <p class="auth-version" id="authVersion"></p>
+  </div>
+</div>
+
+<!-- ========== 主界面 ========== -->
+<div id="appRoot" hidden>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <span class="brand-icon">💊</span>
-        <div>
-          <h1>家庭药品管理</h1>
+        <div class="brand-logo"><svg><use href="#i-pills"/></svg></div>
+        <div class="brand-text">
+          <div class="brand-line">
+            <h1>家庭药品管理</h1>
+            <span class="version-chip" id="versionLabel">v1.1.0</span>
+          </div>
           <p class="subtitle">扫码入库 · 智能提醒 · 随时盘点</p>
         </div>
       </div>
-      <button class="icon-btn" id="btnSettings" title="设置">⚙️</button>
+      <button class="icon-btn" id="btnSettings" aria-label="设置">
+        <svg><use href="#i-gear"/></svg>
+      </button>
     </div>
 
     <div class="stats" id="stats">
-      <div class="stat-card"><span class="stat-num" id="statTotal">0</span><span class="stat-label">药品总数</span></div>
-      <div class="stat-card warning"><span class="stat-num" id="statExpiring">0</span><span class="stat-label">临期</span></div>
-      <div class="stat-card danger"><span class="stat-num" id="statExpired">0</span><span class="stat-label">已过期</span></div>
-      <div class="stat-card"><span class="stat-num" id="statQty">0</span><span class="stat-label">总数量</span></div>
+      <div class="stat"><span class="stat-num" id="statTotal">0</span><span class="stat-label">药品总数</span></div>
+      <div class="stat warn"><span class="stat-num" id="statExpiring">0</span><span class="stat-label">临期</span></div>
+      <div class="stat danger"><span class="stat-num" id="statExpired">0</span><span class="stat-label">已过期</span></div>
+      <div class="stat"><span class="stat-num" id="statQty">0</span><span class="stat-label">总数量</span></div>
     </div>
   </header>
 
   <main class="container">
     <div class="toolbar">
       <div class="search-box">
-        <input type="text" id="searchInput" placeholder="搜索：名称（模糊）/ 条码、追溯码（精确）" />
-        <button class="clear-btn" id="clearSearch" hidden>×</button>
+        <svg class="search-icon"><use href="#i-search"/></svg>
+        <input type="text" id="searchInput" placeholder="名称 / 条码 / 追溯码" />
+        <button class="clear-btn" id="clearSearch" hidden aria-label="清空">×</button>
       </div>
       <div class="toolbar-actions">
-        <button class="btn primary" id="btnScan">📷 扫一扫</button>
-        <button class="btn" id="btnAdd">＋ 手动添加</button>
+        <button class="btn primary" id="btnScan"><svg><use href="#i-scan"/></svg>扫一扫</button>
+        <button class="btn tonal" id="btnAdd"><svg><use href="#i-plus"/></svg>添加</button>
       </div>
     </div>
 
@@ -49,60 +150,65 @@
       </div>
       <div class="sort-box">
         <select id="sortSelect">
-          <option value="expiry">按有效期排序</option>
-          <option value="name">按名称排序</option>
-          <option value="added">按添加时间排序</option>
+          <option value="expiry">有效期</option>
+          <option value="name">名称</option>
+          <option value="added">添加时间</option>
         </select>
-        <button class="order-btn" id="orderBtn" data-order="asc" title="切换升降序">↑</button>
+        <svg class="sort-chevron"><use href="#i-chevrons"/></svg>
+        <button class="order-btn" id="orderBtn" data-order="asc" aria-label="切换升降序">↑</button>
       </div>
     </div>
 
     <div class="med-list" id="medList"></div>
     <div class="empty-state" id="emptyState" hidden>
-      <div class="empty-emoji">🗂️</div>
-      <p>还没有药品记录</p>
-      <p class="empty-hint">点击「扫一扫」或「手动添加」开始建立你的家庭药箱</p>
+      <div class="empty-icon"><svg><use href="#i-box"/></svg></div>
+      <p class="empty-title">还没有药品记录</p>
+      <p class="empty-hint">点击「扫一扫」或「添加」，开始建立家庭药箱</p>
     </div>
   </main>
+</div>
 
-  <!-- 扫码弹窗 -->
-  <div class="modal" id="scanModal" hidden>
-    <div class="modal-content scan-content">
-      <div class="modal-header">
-        <h2>扫描药品码</h2>
-        <button class="close-btn" data-close="scanModal">×</button>
-      </div>
-      <p class="scan-hint">将药品包装上的<b>追溯码</b>或<b>条形码</b>对准摄像头</p>
-      <div id="reader"></div>
-      <div class="scan-manual">
-        <input type="text" id="manualCode" placeholder="识别困难？手动输入编码" />
-        <button class="btn primary" id="btnQueryCode">查询</button>
-      </div>
-      <p class="scan-status" id="scanStatus"></p>
+<!-- ========== 扫码 ========== -->
+<div class="modal" id="scanModal" hidden>
+  <div class="modal-content sheet">
+    <div class="grabber"></div>
+    <div class="modal-header">
+      <h2>扫描药品码</h2>
+      <button class="close-btn" data-close="scanModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
     </div>
+    <p class="scan-hint">将药品包装上的<b>追溯码</b>或<b>条形码</b>对准摄像头</p>
+    <div id="reader"></div>
+    <div class="scan-manual">
+      <input type="text" id="manualCode" placeholder="识别困难？手动输入编码" />
+      <button class="btn primary" id="btnQueryCode">查询</button>
+    </div>
+    <p class="scan-status" id="scanStatus"></p>
   </div>
+</div>
 
-  <!-- 药品编辑弹窗 -->
-  <div class="modal" id="formModal" hidden>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2 id="formTitle">添加药品</h2>
-        <button class="close-btn" data-close="formModal">×</button>
-      </div>
-      <form id="medForm" class="med-form">
-        <input type="hidden" id="medId" />
+<!-- ========== 药品表单 ========== -->
+<div class="modal" id="formModal" hidden>
+  <div class="modal-content sheet">
+    <div class="grabber"></div>
+    <div class="modal-header">
+      <h2 id="formTitle">添加药品</h2>
+      <button class="close-btn" data-close="formModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <form id="medForm" class="med-form">
+      <input type="hidden" id="medId" />
+      <div class="group">
         <div class="form-grid">
-          <label>药品名称 <span class="req">*</span>
+          <label class="col-2"><span>药品名称 <span class="req">*</span></span>
             <input type="text" id="fName" required placeholder="如：布洛芬缓释胶囊" />
           </label>
           <label>规格
-            <input type="text" id="fSpec" placeholder="如：0.3g*20粒" />
+            <input type="text" id="fSpec" placeholder="0.3g*20粒" />
           </label>
           <label>生产厂家
             <input type="text" id="fManu" placeholder="生产厂商" />
           </label>
           <label>来源
-            <input type="text" id="fSource" placeholder="医院 / 药店 / 网购" />
+            <input type="text" id="fSource" placeholder="医院 / 药店" />
           </label>
           <label>商品条形码
             <input type="text" id="fBarcode" placeholder="扫描或手动输入" />
@@ -113,130 +219,156 @@
           <label>生产日期
             <input type="date" id="fProd" />
           </label>
-          <label>有效期 / 过期日期
+          <label>有效期至
             <input type="date" id="fExpiry" />
           </label>
           <label>库存数量
             <input type="number" id="fQty" min="0" value="1" />
           </label>
         </div>
-        <div class="img-field">
-          <span class="img-label">药品图片（可拍照上传，不依赖网络 API）</span>
-          <div class="img-uploader">
-            <img id="imgPreview" class="img-preview" hidden alt="药品图片" />
-            <div class="img-actions">
-              <label class="btn small file-btn">
-                📷 拍照 / 选图
-                <input type="file" id="fImageFile" accept="image/*" capture="environment" hidden />
-              </label>
-              <button type="button" class="btn small" id="btnClearImage">清除</button>
-            </div>
-            <input type="hidden" id="fImage" />
+      </div>
+
+      <div class="group">
+        <div class="group-title">药品图片</div>
+        <div class="img-uploader">
+          <img id="imgPreview" class="img-preview" hidden alt="药品图片" />
+          <div class="img-actions">
+            <label class="btn small tonal file-btn">
+              <svg><use href="#i-scan"/></svg>拍照 / 选图
+              <input type="file" id="fImageFile" accept="image/*" capture="environment" hidden />
+            </label>
+            <button type="button" class="btn small plain" id="btnClearImage">清除</button>
           </div>
+          <input type="hidden" id="fImage" />
         </div>
-        <fieldset class="open-fieldset">
-          <legend>开封管理</legend>
-          <div class="form-grid">
-            <label>开封状态
-              <select id="fOpenState">
-                <option value="unopened">未开封</option>
-                <option value="opened">已开封</option>
-                <option value="finished">已用完</option>
-              </select>
-            </label>
-            <label>开封日期
-              <input type="date" id="fOpenedDate" />
-            </label>
-            <label>开封后可用天数
-              <input type="number" id="fDaysAfterOpen" min="0" placeholder="碘伏≈30、滴眼液≈28" />
-            </label>
-          </div>
-          <p class="field-hint">如碘伏多为开封后 30 天、滴眼液 28 天。填写后系统会按「开封日期 + 天数」提前提醒。</p>
-        </fieldset>
+      </div>
+
+      <div class="group">
+        <div class="group-title">开封管理</div>
+        <div class="form-grid">
+          <label>开封状态
+            <select id="fOpenState">
+              <option value="unopened">未开封</option>
+              <option value="opened">已开封</option>
+              <option value="finished">已用完</option>
+            </select>
+          </label>
+          <label>开封日期
+            <input type="date" id="fOpenedDate" />
+          </label>
+          <label>开封后可用天数
+            <input type="number" id="fDaysAfterOpen" min="0" placeholder="碘伏≈30" />
+          </label>
+        </div>
+        <p class="field-hint">碘伏多为开封后 30 天、滴眼液 28 天。填写后按「开封日期 + 天数」提前提醒。</p>
+      </div>
+
+      <div class="group">
         <label>备注
           <textarea id="fRemark" rows="2" placeholder="用法用量、注意事项等"></textarea>
         </label>
-        <div class="form-actions">
-          <button type="button" class="btn" id="btnCancelForm">取消</button>
-          <button type="submit" class="btn primary" id="btnSaveMed">保存</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- 设置弹窗 -->
-  <div class="modal" id="settingsModal" hidden>
-    <div class="modal-content">
-      <div class="modal-header">
-        <h2>设置</h2>
-        <button class="close-btn" data-close="settingsModal">×</button>
       </div>
-      <form id="settingsForm" class="settings-form">
-        <fieldset>
-          <legend>临期与提醒</legend>
-          <label>临期判定阈值（天）
-            <input type="number" id="sThreshold" min="1" />
-          </label>
-          <label>提前提醒天数（逗号分隔，如 60,30,7）
-            <input type="text" id="sReminderDays" placeholder="60,30,7" />
-          </label>
-          <label class="switch-row">
-            <span>开启过期提醒推送</span>
-            <input type="checkbox" id="sNotifyEnabled" />
-          </label>
-        </fieldset>
 
-        <fieldset>
-          <legend>Bark 通知</legend>
-          <label class="switch-row">
-            <span>启用 Bark</span>
-            <input type="checkbox" id="sBarkEnabled" />
-          </label>
-          <label>Bark 服务器地址
-            <input type="text" id="sBarkServer" placeholder="https://api.day.app" />
-          </label>
-          <label>Bark Key
-            <input type="text" id="sBarkKey" placeholder="你的设备 Key" />
-          </label>
-        </fieldset>
-
-        <fieldset>
-          <legend>Webhook 通知</legend>
-          <label class="switch-row">
-            <span>启用 Webhook</span>
-            <input type="checkbox" id="sWebhookEnabled" />
-          </label>
-          <label>Webhook 地址
-            <input type="text" id="sWebhookUrl" placeholder="https://... 接收 POST JSON" />
-          </label>
-        </fieldset>
-
-        <fieldset>
-          <legend>药品查询数据源</legend>
-          <label class="switch-row">
-            <span>启用 OpenFDA 免费公开库</span>
-            <input type="checkbox" id="sOpenfdaEnabled" />
-          </label>
-          <p class="field-hint">OpenFDA 完全免费、无需 key，仅覆盖美国上市药品（进口药 / 英文名有效）；国内网络偶有波动，查不到会自动回退内置库。</p>
-          <label>自定义外部 API（可选）
-            <input type="text" id="sDrugApi" placeholder="https://your-api.com/drug?code={code}" />
-          </label>
-          <p class="field-hint">查询优先级：自定义 API → 内置离线库 → OpenFDA。模板支持 {code}、{name} 占位符，接口需返回 JSON。</p>
-        </fieldset>
-
-        <div class="form-actions">
-          <button type="button" class="btn" id="btnTestNotify">发送测试通知</button>
-          <button type="button" class="btn" id="btnRunCheck">立即检查一次</button>
-          <button type="submit" class="btn primary">保存设置</button>
-        </div>
-      </form>
-    </div>
+      <div class="form-actions">
+        <button type="button" class="btn plain" id="btnCancelForm">取消</button>
+        <button type="submit" class="btn primary" id="btnSaveMed">保存</button>
+      </div>
+    </form>
   </div>
+</div>
 
-  <div class="toast" id="toast" hidden></div>
+<!-- ========== 设置 ========== -->
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-content sheet">
+    <div class="grabber"></div>
+    <div class="modal-header">
+      <h2>设置</h2>
+      <button class="close-btn" data-close="settingsModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <form id="settingsForm" class="settings-form">
 
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="/static/js/scanner.js"></script>
-  <script src="/static/js/app.js"></script>
+      <div class="group">
+        <div class="group-title">账号</div>
+        <div class="account-row">
+          <div class="account-avatar" id="accountAvatar">A</div>
+          <div class="account-meta">
+            <span class="account-name" id="userNameLabel">—</span>
+            <span class="account-sub">家庭药箱 · 所有账号共享</span>
+          </div>
+          <button type="button" class="btn small plain" id="btnLogout"><svg><use href="#i-logout"/></svg>退出</button>
+        </div>
+        <div class="password-block">
+          <input type="password" id="oldPass" placeholder="当前密码" autocomplete="current-password" />
+          <input type="password" id="newPass" placeholder="新密码（至少 6 位）" autocomplete="new-password" />
+          <button type="button" class="btn small tonal" id="btnChangePwd">修改密码</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">临期与提醒</div>
+        <label>临期判定阈值（天）
+          <input type="number" id="sThreshold" min="1" />
+        </label>
+        <label>提前提醒天数
+          <input type="text" id="sReminderDays" placeholder="60,30,7" />
+        </label>
+        <p class="field-hint">逗号分隔，如 60,30,7 表示在剩余 60、30、7 天各推送一次。</p>
+        <label class="switch-row">
+          <span>开启过期提醒推送</span>
+          <input type="checkbox" id="sNotifyEnabled" class="switch" />
+        </label>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Bark 通知</div>
+        <label class="switch-row">
+          <span>启用 Bark</span>
+          <input type="checkbox" id="sBarkEnabled" class="switch" />
+        </label>
+        <label>Bark 服务器
+          <input type="text" id="sBarkServer" placeholder="https://api.day.app" />
+        </label>
+        <label>Bark Key
+          <input type="text" id="sBarkKey" placeholder="设备 Key" />
+        </label>
+      </div>
+
+      <div class="group">
+        <div class="group-title">Webhook 通知</div>
+        <label class="switch-row">
+          <span>启用 Webhook</span>
+          <input type="checkbox" id="sWebhookEnabled" class="switch" />
+        </label>
+        <label>Webhook 地址
+          <input type="text" id="sWebhookUrl" placeholder="https://... 接收 POST JSON" />
+        </label>
+      </div>
+
+      <div class="group">
+        <div class="group-title">药品查询数据源</div>
+        <label class="switch-row">
+          <span>启用 OpenFDA 免费公开库</span>
+          <input type="checkbox" id="sOpenfdaEnabled" class="switch" />
+        </label>
+        <label>自定义外部 API
+          <input type="text" id="sDrugApi" placeholder="https://your-api.com/drug?code={code}" />
+        </label>
+        <p class="field-hint">优先级：自定义 API → 内置离线库 → OpenFDA。支持 {code}、{name} 占位符。</p>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" class="btn plain" id="btnTestNotify">测试通知</button>
+        <button type="button" class="btn plain" id="btnRunCheck">立即检查</button>
+        <button type="submit" class="btn primary">保存设置</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/static/js/scanner.js"></script>
+<script src="/static/js/app.js"></script>
 </body>
 </html>

@@ -39,3 +39,26 @@ class Setting(Base):
 
     key = Column(String(100), primary_key=True)
     value = Column(Text, default="")
+
+
+class User(Base):
+    """账号。用户名唯一，密码只保存加盐哈希。"""
+
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    username = Column(String(64), unique=True, nullable=False, index=True)
+    password_hash = Column(String(255), nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    last_login_at = Column(DateTime, nullable=True)
+
+
+class AuthSession(Base):
+    """登录会话，token 存放在 HttpOnly Cookie 中。"""
+
+    __tablename__ = "auth_sessions"
+
+    token = Column(String(64), primary_key=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    expires_at = Column(DateTime, nullable=False, index=True)
