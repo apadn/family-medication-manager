@@ -1,0 +1,122 @@
+"""Pydantic 请求/响应模型。"""
+from datetime import date, datetime
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class MedicationBase(BaseModel):
+    name: str = Field(..., description="药品名称")
+    barcode: str = ""
+    trace_code: str = ""
+    remark: str = ""
+    specification: str = ""
+    manufacturer: str = ""
+    source: str = ""
+    production_date: Optional[date] = None
+    expiry_date: Optional[date] = None
+    quantity: int = 1
+    image_url: str = ""
+    open_state: str = "unopened"          # unopened / opened / finished
+    opened_date: Optional[date] = None
+    days_after_open: Optional[int] = None
+
+
+class MedicationCreate(MedicationBase):
+    pass
+
+
+class MedicationUpdate(BaseModel):
+    name: Optional[str] = None
+    barcode: Optional[str] = None
+    trace_code: Optional[str] = None
+    remark: Optional[str] = None
+    specification: Optional[str] = None
+    manufacturer: Optional[str] = None
+    source: Optional[str] = None
+    production_date: Optional[date] = None
+    expiry_date: Optional[date] = None
+    quantity: Optional[int] = None
+    image_url: Optional[str] = None
+    open_state: Optional[str] = None
+    opened_date: Optional[date] = None
+    days_after_open: Optional[int] = None
+
+
+class MedicationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    barcode: str = ""
+    trace_code: str = ""
+    remark: str = ""
+    specification: str = ""
+    manufacturer: str = ""
+    source: str = ""
+    production_date: Optional[date] = None
+    expiry_date: Optional[date] = None
+    quantity: int = 1
+    image_url: str = ""
+    open_state: str = "unopened"
+    opened_date: Optional[date] = None
+    days_after_open: Optional[int] = None
+    added_at: datetime
+    updated_at: datetime
+    # 计算字段
+    expiry_days_left: Optional[int] = None
+    status: str = "unknown"      # normal / expiring / expired / finished / unknown
+    effective_expiry_date: Optional[date] = None   # 实际过期日（考虑开封后）
+    open_remaining_days: Optional[int] = None      # 开封后剩余天数
+
+
+class LookupResult(BaseModel):
+    """药品信息查询结果（用于扫码后回填表单）。"""
+    found: bool = False
+    source: str = ""             # 数据来源：external / builtin / none
+    name: str = ""
+    barcode: str = ""
+    trace_code: str = ""
+    specification: str = ""
+    manufacturer: str = ""
+    source_channel: str = ""     # 药品来源渠道
+    production_date: Optional[date] = None
+    expiry_date: Optional[date] = None
+    image_url: str = ""
+    remark: str = ""
+    days_after_open: Optional[int] = None
+    message: str = ""
+
+
+class SettingsIn(BaseModel):
+    """设置项（全部可选，按需更新）。"""
+    # 临期判定阈值（天）
+    expiring_threshold_days: Optional[int] = None
+    # 到期提醒阈值列表，逗号分隔字符串，如 "60,30,7"
+    reminder_days: Optional[str] = None
+    # 通知开关
+    notify_enabled: Optional[bool] = None
+    # Bark
+    bark_enabled: Optional[bool] = None
+    bark_server: Optional[str] = None
+    bark_key: Optional[str] = None
+    # Webhook
+    webhook_enabled: Optional[bool] = None
+    webhook_url: Optional[str] = None
+    # 外部药品查询 API 模板，如 https://xx/api?code={code}
+    drug_lookup_api: Optional[str] = None
+    # 内置公益免费源：OpenFDA 开关
+    openfda_enabled: Optional[bool] = None
+
+
+class SettingsOut(BaseModel):
+    expiring_threshold_days: int = 60
+    reminder_days: str = "60,30,7"
+    notify_enabled: bool = False
+    bark_enabled: bool = False
+    bark_server: str = "https://api.day.app"
+    bark_key: str = ""
+    webhook_enabled: bool = False
+    webhook_url: str = ""
+    drug_lookup_api: str = ""
+    openfda_enabled: bool = True

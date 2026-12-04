@@ -1,0 +1,13 @@
+services:
+  medication-manager:
+    build: .
+    image: ghcr.io/apadn/family-medication-manager:latest
+    container_name: family-medication-manager
+    ports:
+      - "8000:8000"
+    volumes:
+      # 数据持久化：数据库与配置全部落在这里，容器重建不丢数据
+      - ./data:/app/data
+    environment:
+      - TZ=Asia/Shanghai
+    restart: unless-stopped

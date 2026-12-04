@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0e9f6e" />
+  <title>家庭药品管理系统</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-icon">💊</span>
+        <div>
+          <h1>家庭药品管理</h1>
+          <p class="subtitle">扫码入库 · 智能提醒 · 随时盘点</p>
+        </div>
+      </div>
+      <button class="icon-btn" id="btnSettings" title="设置">⚙️</button>
+    </div>
+
+    <div class="stats" id="stats">
+      <div class="stat-card"><span class="stat-num" id="statTotal">0</span><span class="stat-label">药品总数</span></div>
+      <div class="stat-card warning"><span class="stat-num" id="statExpiring">0</span><span class="stat-label">临期</span></div>
+      <div class="stat-card danger"><span class="stat-num" id="statExpired">0</span><span class="stat-label">已过期</span></div>
+      <div class="stat-card"><span class="stat-num" id="statQty">0</span><span class="stat-label">总数量</span></div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="搜索：名称（模糊）/ 条码、追溯码（精确）" />
+        <button class="clear-btn" id="clearSearch" hidden>×</button>
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn primary" id="btnScan">📷 扫一扫</button>
+        <button class="btn" id="btnAdd">＋ 手动添加</button>
+      </div>
+    </div>
+
+    <div class="filterbar">
+      <div class="segmented" id="statusFilter">
+        <button class="seg active" data-status="all">全部</button>
+        <button class="seg" data-status="normal">正常</button>
+        <button class="seg" data-status="expiring">临期</button>
+        <button class="seg" data-status="expired">已过期</button>
+      </div>
+      <div class="sort-box">
+        <select id="sortSelect">
+          <option value="expiry">按有效期排序</option>
+          <option value="name">按名称排序</option>
+          <option value="added">按添加时间排序</option>
+        </select>
+        <button class="order-btn" id="orderBtn" data-order="asc" title="切换升降序">↑</button>
+      </div>
+    </div>
+
+    <div class="med-list" id="medList"></div>
+    <div class="empty-state" id="emptyState" hidden>
+      <div class="empty-emoji">🗂️</div>
+      <p>还没有药品记录</p>
+      <p class="empty-hint">点击「扫一扫」或「手动添加」开始建立你的家庭药箱</p>
+    </div>
+  </main>
+
+  <!-- 扫码弹窗 -->
+  <div class="modal" id="scanModal" hidden>
+    <div class="modal-content scan-content">
+      <div class="modal-header">
+        <h2>扫描药品码</h2>
+        <button class="close-btn" data-close="scanModal">×</button>
+      </div>
+      <p class="scan-hint">将药品包装上的<b>追溯码</b>或<b>条形码</b>对准摄像头</p>
+      <div id="reader"></div>
+      <div class="scan-manual">
+        <input type="text" id="manualCode" placeholder="识别困难？手动输入编码" />
+        <button class="btn primary" id="btnQueryCode">查询</button>
+      </div>
+      <p class="scan-status" id="scanStatus"></p>
+    </div>
+  </div>
+
+  <!-- 药品编辑弹窗 -->
+  <div class="modal" id="formModal" hidden>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="formTitle">添加药品</h2>
+        <button class="close-btn" data-close="formModal">×</button>
+      </div>
+      <form id="medForm" class="med-form">
+        <input type="hidden" id="medId" />
+        <div class="form-grid">
+          <label>药品名称 <span class="req">*</span>
+            <input type="text" id="fName" required placeholder="如：布洛芬缓释胶囊" />
+          </label>
+          <label>规格
+            <input type="text" id="fSpec" placeholder="如：0.3g*20粒" />
+          </label>
+          <label>生产厂家
+            <input type="text" id="fManu" placeholder="生产厂商" />
+          </label>
+          <label>来源
+            <input type="text" id="fSource" placeholder="医院 / 药店 / 网购" />
+          </label>
+          <label>商品条形码
+            <input type="text" id="fBarcode" placeholder="扫描或手动输入" />
+          </label>
+          <label>药品追溯码
+            <input type="text" id="fTrace" placeholder="扫描或手动输入" />
+          </label>
+          <label>生产日期
+            <input type="date" id="fProd" />
+          </label>
+          <label>有效期 / 过期日期
+            <input type="date" id="fExpiry" />
+          </label>
+          <label>库存数量
+            <input type="number" id="fQty" min="0" value="1" />
+          </label>
+        </div>
+        <div class="img-field">
+          <span class="img-label">药品图片（可拍照上传，不依赖网络 API）</span>
+          <div class="img-uploader">
+            <img id="imgPreview" class="img-preview" hidden alt="药品图片" />
+            <div class="img-actions">
+              <label class="btn small file-btn">
+                📷 拍照 / 选图
+                <input type="file" id="fImageFile" accept="image/*" capture="environment" hidden />
+              </label>
+              <button type="button" class="btn small" id="btnClearImage">清除</button>
+            </div>
+            <input type="hidden" id="fImage" />
+          </div>
+        </div>
+        <fieldset class="open-fieldset">
+          <legend>开封管理</legend>
+          <div class="form-grid">
+            <label>开封状态
+              <select id="fOpenState">
+                <option value="unopened">未开封</option>
+                <option value="opened">已开封</option>
+                <option value="finished">已用完</option>
+              </select>
+            </label>
+            <label>开封日期
+              <input type="date" id="fOpenedDate" />
+            </label>
+            <label>开封后可用天数
+              <input type="number" id="fDaysAfterOpen" min="0" placeholder="碘伏≈30、滴眼液≈28" />
+            </label>
+          </div>
+          <p class="field-hint">如碘伏多为开封后 30 天、滴眼液 28 天。填写后系统会按「开封日期 + 天数」提前提醒。</p>
+        </fieldset>
+        <label>备注
+          <textarea id="fRemark" rows="2" placeholder="用法用量、注意事项等"></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="button" class="btn" id="btnCancelForm">取消</button>
+          <button type="submit" class="btn primary" id="btnSaveMed">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div class="modal" id="settingsModal" hidden>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>设置</h2>
+        <button class="close-btn" data-close="settingsModal">×</button>
+      </div>
+      <form id="settingsForm" class="settings-form">
+        <fieldset>
+          <legend>临期与提醒</legend>
+          <label>临期判定阈值（天）
+            <input type="number" id="sThreshold" min="1" />
+          </label>
+          <label>提前提醒天数（逗号分隔，如 60,30,7）
+            <input type="text" id="sReminderDays" placeholder="60,30,7" />
+          </label>
+          <label class="switch-row">
+            <span>开启过期提醒推送</span>
+            <input type="checkbox" id="sNotifyEnabled" />
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Bark 通知</legend>
+          <label class="switch-row">
+            <span>启用 Bark</span>
+            <input type="checkbox" id="sBarkEnabled" />
+          </label>
+          <label>Bark 服务器地址
+            <input type="text" id="sBarkServer" placeholder="https://api.day.app" />
+          </label>
+          <label>Bark Key
+            <input type="text" id="sBarkKey" placeholder="你的设备 Key" />
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Webhook 通知</legend>
+          <label class="switch-row">
+            <span>启用 Webhook</span>
+            <input type="checkbox" id="sWebhookEnabled" />
+          </label>
+          <label>Webhook 地址
+            <input type="text" id="sWebhookUrl" placeholder="https://... 接收 POST JSON" />
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>药品查询数据源</legend>
+          <label class="switch-row">
+            <span>启用 OpenFDA 免费公开库</span>
+            <input type="checkbox" id="sOpenfdaEnabled" />
+          </label>
+          <p class="field-hint">OpenFDA 完全免费、无需 key，仅覆盖美国上市药品（进口药 / 英文名有效）；国内网络偶有波动，查不到会自动回退内置库。</p>
+          <label>自定义外部 API（可选）
+            <input type="text" id="sDrugApi" placeholder="https://your-api.com/drug?code={code}" />
+          </label>
+          <p class="field-hint">查询优先级：自定义 API → 内置离线库 → OpenFDA。模板支持 {code}、{name} 占位符，接口需返回 JSON。</p>
+        </fieldset>
+
+        <div class="form-actions">
+          <button type="button" class="btn" id="btnTestNotify">发送测试通知</button>
+          <button type="button" class="btn" id="btnRunCheck">立即检查一次</button>
+          <button type="submit" class="btn primary">保存设置</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="/static/js/scanner.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
