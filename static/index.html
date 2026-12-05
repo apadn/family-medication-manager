@@ -261,10 +261,11 @@
       <h2>扫描药品码</h2>
       <button class="close-btn" data-close="scanModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
     </div>
-    <p class="scan-hint">把药盒上的<b>条形码</b>或<b>追溯码</b>放进取景框，识别后自动填表</p>
+    <p class="scan-hint">把药盒上的<b>条形码</b>或<b>追溯码</b>放进取景框，识别到会直接带出药品信息</p>
 
-    <div class="scan-stage">
+    <div class="scan-stage" id="scanStage">
       <div id="reader"></div>
+      <img class="scan-shot" id="scanShot" alt="" hidden />
       <div class="scan-frame" id="scanFrame" hidden>
         <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
         <span class="scan-line"></span>
@@ -272,6 +273,10 @@
       <div class="scan-placeholder" id="scanPlaceholder">
         <svg class="ph-icon"><use href="#i-scan"/></svg>
         <p class="ph-text" id="scanPlaceholderText">正在启动摄像头…</p>
+      </div>
+      <div class="scan-overlay" id="scanOverlay" hidden>
+        <span class="scan-spinner" aria-hidden="true"></span>
+        <p class="scan-overlay-text" id="scanOverlayText">正在识别…</p>
       </div>
     </div>
 
@@ -282,6 +287,21 @@
         <svg><use href="#i-photo"/></svg>拍照 / 选图
         <input type="file" id="scanFileInput" accept="image/*" capture="environment" hidden />
       </label>
+    </div>
+
+    <div class="scan-result" id="scanResult" hidden>
+      <div class="sr-head">
+        <span class="sr-badge"><svg><use href="#i-check" id="srBadgeIcon"/></svg></span>
+        <div class="sr-head-text">
+          <p class="sr-title" id="srTitle">已识别</p>
+          <p class="sr-sub" id="srSub"></p>
+        </div>
+      </div>
+      <dl class="sr-rows" id="srRows"></dl>
+      <div class="sr-actions">
+        <button type="button" class="btn primary" id="btnUseResult">填入并添加</button>
+        <button type="button" class="btn tonal" id="btnRescan">重新扫描</button>
+      </div>
     </div>
 
     <div class="scan-tip" id="scanTip" hidden>

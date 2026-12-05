@@ -480,11 +480,54 @@ async function submitForm(e) {
 
 // ---------- 扫描 ----------
 let scanHandled = false;
+let pendingScan = null;
 
 function setScanStage(placeholderText) {
   $("scanPlaceholder").hidden = placeholderText === "";
   if (placeholderText) $("scanPlaceholderText").textContent = placeholderText;
   $("scanFrame").hidden = placeholderText !== "";
+}
+
+/** 取景区上的遮罩：启动摄像头 / 识别图片 / 查询药品时都有明确反馈 */
+function showScanOverlay(text) {
+  $("scanOverlayText").textContent = text || "正在识别…";
+  $("scanOverlay").hidden = false;
+}
+function hideScanOverlay() {
+  $("scanOverlay").hidden = true;
+}
+
+/** 识别成功的短提示音，不依赖音频文件 */
+function scanBeep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = scanBeep._ctx || (scanBeep._ctx = new Ctx());
+    if (ctx.state === "suspended") ctx.resume();
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 1180;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(0.12, t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.14);
+  } catch (e) { /* 没有声音也不影响识别 */ }
+}
+
+function hideScanResult() {
+  $("scanResult").hidden = true;
+  $("srRows").innerHTML = "";
+  $("scanShot").hidden = true;
+  $("scanShot").removeAttribute("src");
+  $("scanStage").classList.remove("found");
+  $("scanFrame").hidden = true;
+  document.querySelector(".scan-manual").hidden = false;
+  $("scanStatus").hidden = false;
+  pendingScan = null;
 }
 
 function showScanTip(title, text, actionLabel, onAction) {
@@ -510,6 +553,7 @@ function secureScanUrl() {
 }
 
 function handleScanIssue(issue) {
+  hideScanOverlay();
   setScanStage(issue.code === "insecure" ? "当前地址无法调用摄像头" : "摄像头未能打开");
   $("btnTorch").hidden = true;
   $("btnFlipCam").hidden = true;
@@ -528,12 +572,15 @@ function handleScanIssue(issue) {
 
 async function openScan() {
   scanHandled = false;
+  pendingScan = null;
   $("manualCode").value = "";
   $("scanStatus").textContent = "";
   $("btnTorch").hidden = true;
   $("btnFlipCam").hidden = true;
   hideScanTip();
+  hideScanResult();
   setScanStage("正在启动摄像头…");
+  showScanOverlay("正在启动摄像头…");
   openModal("scanModal");
 
   // 首屏可能还没拿到端口信息，这里补一次，免得「换安全地址」按钮漏掉
@@ -544,22 +591,28 @@ async function openScan() {
     } catch (e) { /* ignore */ }
   }
 
-  const ok = await Scanner.start({
-    onResult: onScanResult,
+  const ok = await Scanner.start(scanCallbacks());
+  if (!ok && $("scanTip").hidden) {
+    handleScanIssue({ code: "unknown", message: "摄像头没能启动", hint: "可改用拍照 / 选图或手动输入" });
+  }
+}
+
+/** 启动与切换摄像头共用的回调，保证两条路径的界面表现一致 */
+function scanCallbacks() {
+  return {
+    onResult: (code) => onScanResult(code),
     onError: handleScanIssue,
     onState: (s) => {
       if (s === "running") {
+        hideScanOverlay();
         setScanStage("");
         $("scanFrame").hidden = false;
         $("btnTorch").hidden = !Scanner.hasTorch();
         $("btnFlipCam").hidden = false;
-        $("scanStatus").textContent = "对准条形码，识别到会自动查询";
+        $("scanStatus").textContent = "把条形码放进框里，识别到会自动查询";
       }
     },
-  });
-  if (!ok && $("scanTip").hidden) {
-    handleScanIssue({ code: "unknown", message: "摄像头没能启动", hint: "可改用拍照 / 选图或手动输入" });
-  }
+  };
 }
 
 /** 粗略区分条形码与追溯码（后端会再判一次，这里用于兜底回填） */
@@ -570,10 +623,21 @@ function classifyCode(code) {
   return { barcode: "", trace: code };
 }
 
-async function onScanResult(code) {
+async function onScanResult(code, shotUrl) {
   if (scanHandled) return;
   scanHandled = true;
-  $("scanStatus").textContent = "识别到 " + code + "，正在查询药品信息…";
+  scanBeep();
+
+  const shot = shotUrl || Scanner.snapshot();
+  if (shot) {
+    $("scanShot").src = shot;
+    $("scanShot").hidden = false;
+  }
+  $("scanStage").classList.add("found");
+  $("scanFrame").hidden = true;
+  $("scanStatus").textContent = "识别到 " + code;
+  showScanOverlay("识别到 " + code + "\n正在查询药品信息…");
+
   let result = null;
   try {
     result = await API.lookup(code, "");
@@ -581,22 +645,67 @@ async function onScanResult(code) {
     result = null;
   }
   await Scanner.stop();
+  hideScanOverlay();
+  renderScanResult(result, code);
+}
+
+const SCAN_SOURCE_LABEL = {
+  inventory: "药箱记录",
+  external: "药品数据接口",
+  builtin: "内置药品库",
+  openfda: "公开药品库",
+};
+
+/** 识别结果卡片，先让人看到识别到了什么，再决定是否填入 */
+function renderScanResult(result, code) {
+  const found = !!(result && result.found);
+  pendingScan = { result: result || null, code };
+
+  $("scanResult").classList.toggle("miss", !found);
+  $("srBadgeIcon").setAttribute("href", found ? "#i-check" : "#i-info");
+  $("srTitle").textContent = found ? (result.name || "未命名药品") : "没查到这份药品";
+  const sourceLabel = found ? SCAN_SOURCE_LABEL[result.source] || "" : "";
+  $("srSub").textContent = sourceLabel ? `${code} · ${sourceLabel}` : code;
+
+  const rows = [];
+  const push = (k, v) => {
+    if (v) rows.push(`<dt>${k}</dt><dd>${escapeHtml(String(v))}</dd>`);
+  };
+  if (found) {
+    push("规格", result.specification);
+    push("厂家", result.manufacturer);
+    if (result.expiry_date) push("有效期至", result.expiry_date);
+    if (result.production_date) push("生产日期", result.production_date);
+    if (result.batch_no) push("批号", result.batch_no);
+    if (result.inventory_count > 1) push("药箱记录", result.inventory_count + " 条");
+  }
+  $("srRows").innerHTML = rows.join("");
+
+  $("btnUseResult").textContent = found ? "填入并添加" : "手动补充";
+  $("btnRescan").textContent = "重新扫描";
+  // 出结果后手输区让位，避免内容超出一屏
+  document.querySelector(".scan-manual").hidden = true;
+  $("scanStatus").hidden = true;
+  $("scanResult").hidden = false;
+}
+
+/** 把识别结果落到表单：查到就整条预填，没查到就只把编码填进去 */
+function applyPendingScan() {
+  const pending = pendingScan;
+  if (!pending) return;
   closeModal("scanModal");
-
-  if (result && result.source === "inventory") {
-    prefillAndOpen(result);
-    showToast(`药箱里已有 ${result.inventory_count} 条记录，已按最近一条填入`, "success");
+  if (pending.result && pending.result.found) {
+    prefillAndOpen(pending.result);
+    if (pending.result.source === "inventory") {
+      showToast(`药箱里已有 ${pending.result.inventory_count} 条记录，已按最近一条填入`, "success");
+    } else {
+      showToast(pending.result.message || "已查到药品信息，核对后保存", "success");
+    }
     return;
   }
-  if (result && result.found) {
-    prefillAndOpen(result);
-    showToast(result.message || "已查到药品信息，核对后保存", "success");
-    return;
-  }
-
   openForm(null);
-  applyCodeToForm(result || classifyCode(code));
-  showToast("没查到这份药品，补个名称保存后，下次扫同一个码会自动带出", "");
+  applyCodeToForm(pending.result || classifyCode(pending.code));
+  showToast("补个名称保存后，下次扫同一个码会自动带出", "");
 }
 
 function applyCodeToForm(result) {
@@ -829,8 +938,9 @@ function bindEvents() {
   async function queryManualCode() {
     const code = $("manualCode").value.trim();
     if (!code) return;
-    $("scanStatus").textContent = "正在查询 " + code + "…";
-    await onScanResult(code);
+    scanHandled = false;
+    $("scanResult").hidden = true;
+    await onScanResult(code, "");
   }
   $("btnQueryCode").addEventListener("click", queryManualCode);
   $("manualCode").addEventListener("keydown", (e) => {
@@ -848,20 +958,50 @@ function bindEvents() {
     $("btnTorch").classList.toggle("active", r.on);
   });
   $("btnFlipCam").addEventListener("click", async () => {
-    const ok = await Scanner.switchCamera();
-    if (!ok) showToast("没有其他可用的摄像头", "");
+    hideScanResult();
+    scanHandled = false;
+    showScanOverlay("正在切换摄像头…");
+    const ok = await Scanner.switchCamera(scanCallbacks());
+    if (!ok) {
+      hideScanOverlay();
+      showToast("没有其他可用的摄像头", "");
+    }
   });
   $("scanFileInput").addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!file) return;
+
+    const shotUrl = URL.createObjectURL(file);
+    scanHandled = false;
+    $("scanResult").hidden = true;
+    await Scanner.stop();          // 先释放摄像头，把算力留给解码
+    $("scanFrame").hidden = true;
+    $("scanShot").src = shotUrl;
+    $("scanShot").hidden = false;
+    $("scanStage").classList.add("found");
+    showScanOverlay("正在识别图片…");
     $("scanStatus").textContent = "正在识别图片…";
+
     const r = await Scanner.scanImage(file);
     if (r.ok && r.message) {
-      onScanResult(String(r.message).trim());
-    } else {
-      $("scanStatus").textContent = r.message || "没识别出码，换个角度重拍一张";
+      await onScanResult(String(r.message).trim(), shotUrl);
+      return;
     }
+    hideScanOverlay();
+    $("scanStage").classList.remove("found");
+    $("scanShot").hidden = true;
+    $("scanShot").removeAttribute("src");
+    const msg = r.message || "没识别出码，换个角度重拍一张";
+    $("scanStatus").textContent = msg;
+    showToast(msg, "error");
+  });
+
+  // 识别结果：填入表单 / 重新扫描
+  $("btnUseResult").addEventListener("click", applyPendingScan);
+  $("btnRescan").addEventListener("click", async () => {
+    hideScanResult();
+    await openScan();
   });
 
   // 设置内测试通知 / 立即检查

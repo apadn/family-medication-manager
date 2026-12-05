@@ -1025,6 +1025,118 @@ svg { width: 100%; height: 100%; display: block; }
 }
 .scan-status { margin-top: 10px; font-size: 13px; color: var(--label-2); min-height: 18px; }
 
+/* 识别成功后的定格画面，盖住摄像头预览 */
+.scan-shot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+.scan-shot[hidden] { display: none; }
+/* 取景框换个颜色，表示已经抓到 */
+.scan-stage.found .scan-frame .corner { border-color: var(--tint); }
+.scan-stage.found .scan-line { display: none; }
+
+/* 识别 / 查询中的遮罩，避免拍完一片空白没反应 */
+.scan-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+.scan-overlay[hidden] { display: none; }
+.scan-overlay-text {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.92);
+  text-align: center;
+  padding: 0 24px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+.scan-spinner {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.28);
+  border-top-color: #fff;
+  animation: scanSpin 0.8s linear infinite;
+}
+@keyframes scanSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .scan-spinner { animation-duration: 2s; }
+}
+
+/* 识别结果卡片 */
+.scan-result {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+.scan-result[hidden] { display: none; }
+.sr-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sr-badge {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tint);
+  color: #fff;
+}
+.sr-badge svg { width: 16px; height: 16px; }
+.scan-result.miss .sr-badge { background: var(--orange); }
+.sr-head-text { min-width: 0; }
+.sr-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--label-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sr-rows {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  font-size: 12.5px;
+}
+.sr-rows:empty { display: none; }
+.sr-rows dt { color: var(--label-2); }
+.sr-rows dd { color: var(--label); word-break: break-all; }
+.sr-actions {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+}
+.sr-actions .btn { flex: 1 1 0; min-width: 0; }
+
+
 /* 开关（SwiftUI Toggle） */
 .switch-row {
   display: flex !important;
