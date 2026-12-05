@@ -681,6 +681,7 @@ const SCAN_SOURCE_LABEL = {
 function describeCode(result, code) {
   const raw = String(code || "");
   if (/^https?:\/\//i.test(raw) || /^www\./i.test(raw) || raw.includes("://")) return "网页二维码";
+  if (/^01\d{14}/.test(raw)) return "GS1 码";
   const type = (result && result.code_type) || (classifyCode(raw).trace ? "trace" : "barcode");
   if (type === "trace") return "药品追溯码";
   if (/^\d{8}$/.test(raw)) return "EAN-8 条码";
@@ -700,8 +701,10 @@ function renderScanResult(result, code) {
   $("srBadgeIcon").setAttribute("href", found ? "#i-check" : "#i-info");
   $("srTitle").textContent = found ? (result.name || "未命名药品") : "扫到了，这盒药没收录";
   const sourceLabel = found ? SCAN_SOURCE_LABEL[result.source] || "" : "";
+  // GS1 / 合并码的原始串很长，查到后只显示归一化后的商品条码
+  const shownCode = found ? (result.barcode || code) : code;
   $("srSub").textContent = found
-    ? (sourceLabel ? `${code} · ${sourceLabel}` : code)
+    ? (sourceLabel ? `${shownCode} · ${sourceLabel}` : shownCode)
     : `识别到 ${code} · ${codeLabel}`;
 
   const rows = [];
@@ -717,6 +720,9 @@ function renderScanResult(result, code) {
     if (result.inventory_count > 1) push("药箱记录", result.inventory_count + " 条");
   } else {
     push("原因", (result && result.message) || "可以手动补充信息");
+    // 追溯码 / GS1 码即使查不到药名，也常常带着批号和有效期
+    if (result && result.batch_no) push("批号", result.batch_no);
+    if (result && result.expiry_date) push("有效期至", result.expiry_date);
   }
   $("srRows").innerHTML = rows.join("");
 

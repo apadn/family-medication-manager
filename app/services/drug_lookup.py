@@ -121,6 +121,30 @@ def _gs1_expiry(value: str) -> Optional[date]:
         return None
 
 
+def _strip_gs1_parens(text: str) -> str:
+    """去掉 GS1 人眼可读的括号，形如 (01)0690…(17)270331(10)B01。"""
+    if "(" not in text or ")" not in text:
+        return text
+    return re.sub(r"[()]", "", text)
+
+
+def _merged_parts(text: str) -> tuple:
+    """从合并码或带参数的二维码里抽出商品条码与 20 位追溯码。
+
+    药盒上「三码合一」时，扫出来可能是 6901234567890 与 8123… 拼在一起，
+    也可能是一段带 ?code= 的网址。能捞到 69 开头的 13 位就按商品条码查。
+    """
+    barcode = ""
+    trace = ""
+    found = re.search(r"(?<!\d)(69\d{11})(?!\d)", text)
+    if found:
+        barcode = found.group(1)
+    serial = re.search(r"(?<!\d)(\d{20})(?!\d)", text)
+    if serial:
+        trace = serial.group(1)
+    return barcode, trace
+
+
 def normalize_code(code: str) -> dict:
     """把扫到的原始串拆成条码 / 追溯码 / 有效期 / 批号。"""
     raw = (code or "").strip()
@@ -128,16 +152,27 @@ def normalize_code(code: str) -> dict:
     if not raw:
         return parsed
 
-    gs1 = parse_gs1(raw)
+    gs1 = parse_gs1(_strip_gs1_parens(raw))
     if gs1:
         gtin = gs1.get("01", "")
         parsed["barcode"] = gtin.lstrip("0") or gtin
         parsed["expiry"] = _gs1_expiry(gs1.get("17", ""))
         parsed["batch"] = gs1.get("10", "")
+        # 序列号（21）就是这一盒的追溯码，留着能区分同批不同盒
+        parsed["trace"] = gs1.get("21", "")
         return parsed
 
-    kind = classify_code(raw)
-    if kind == "barcode":
+    barcode, trace = _merged_parts(raw)
+    if barcode:
+        parsed["barcode"] = barcode
+        parsed["trace"] = trace
+        return parsed
+
+    if trace:
+        parsed["trace"] = trace
+        return parsed
+
+    if classify_code(raw) == "barcode":
         parsed["barcode"] = raw
     else:
         parsed["trace"] = raw
