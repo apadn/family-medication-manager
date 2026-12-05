@@ -890,6 +890,13 @@ svg { width: 100%; height: 100%; display: block; }
   background: #000;
   isolation: isolate;
 }
+/* 出结果后取景框收成一条，把屏幕让给结果卡片 */
+.scan-stage.found {
+  aspect-ratio: auto;
+  height: 148px;
+}
+.scan-sheet.has-result .scan-hint,
+.scan-sheet.has-result .scan-tools { display: none; }
 
 #reader {
   position: absolute;
@@ -1139,6 +1146,26 @@ svg { width: 100%; height: 100%; display: block; }
 /* 没查到时按名称补录 */
 .sr-search { margin-top: 12px; }
 .sr-search[hidden] { display: none; }
+.sr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sr-chips[hidden] { display: none; }
+.sr-chip {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 14px;
+  background: var(--fill);
+  color: var(--label-2);
+  font-size: 12.5px;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.sr-chip.on { background: var(--tint); color: #fff; }
 .sr-search-row {
   display: flex;
   gap: 8px;

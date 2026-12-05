@@ -41,6 +41,9 @@ const API = {
     const params = new URLSearchParams({ q, limit: String(limit) });
     return this.request(`/api/catalog/search?${params.toString()}`);
   },
+  commonCatalog(perGroup = 6) {
+    return this.request(`/api/catalog/common?per_group=${perGroup}`);
+  },
   getSettings() { return this.request("/api/settings"); },  saveSettings(data) { return this.request("/api/settings", { method: "PUT", body: JSON.stringify(data) }); },
   testNotify() { return this.request("/api/notify/test", { method: "POST" }); },
   runCheck() { return this.request("/api/notify/run-check", { method: "POST" }); },
@@ -543,6 +546,7 @@ function hideScanResult() {
   $("scanShot").removeAttribute("src");
   $("scanStage").classList.remove("found");
   $("scanFrame").hidden = true;
+  document.querySelector(".scan-sheet").classList.remove("has-result");
   document.querySelector(".scan-manual").hidden = false;
   $("scanStatus").hidden = false;
   pendingScan = null;
@@ -731,6 +735,12 @@ function renderScanResult(result, code) {
   $("srCandidates").innerHTML = "";
   $("srSearchInput").value = "";
   srCandidatesList = [];
+  clearChipSelection();
+  if (found) {
+    $("srChips").hidden = true;
+  } else {
+    renderCommonChips();
+  }
 
   $("btnUseResult").textContent = found ? "填入并添加" : "手动补充";
   $("btnRescan").textContent = "重新扫描";
@@ -738,29 +748,81 @@ function renderScanResult(result, code) {
   document.querySelector(".scan-manual").hidden = true;
   $("scanStatus").hidden = true;
   $("scanResult").hidden = false;
+  document.querySelector(".scan-sheet").classList.add("has-result");
 }
 
 let srCandidatesList = [];
 
+function renderCandidates(items) {
+  if (!items || !items.length) {
+    $("srCandidates").innerHTML = '<p class="sr-empty">没找到，换个更短的关键词试试</p>';
+    return;
+  }
+  $("srCandidates").innerHTML = items.map((c, i) => `
+    <button type="button" class="sr-candidate" data-idx="${i}">
+      <span class="src-name">${escapeHtml(c.name || "")}</span>
+      <span class="src-meta">${escapeHtml([c.spec, c.manufacturer].filter(Boolean).join(" · "))}</span>
+    </button>`).join("");
+}
+
 async function runDrugSearch() {
   const q = $("srSearchInput").value.trim();
   if (!q) return;
+  clearChipSelection();
   $("srCandidates").innerHTML = '<p class="sr-empty">搜索中…</p>';
   try {
     const items = await API.searchCatalog(q, 8);
     srCandidatesList = Array.isArray(items) ? items : [];
-    if (!srCandidatesList.length) {
-      $("srCandidates").innerHTML = '<p class="sr-empty">没找到，换个更短的关键词试试</p>';
-      return;
-    }
-    $("srCandidates").innerHTML = srCandidatesList.map((c, i) => `
-      <button type="button" class="sr-candidate" data-idx="${i}">
-        <span class="src-name">${escapeHtml(c.name || "")}</span>
-        <span class="src-meta">${escapeHtml([c.spec, c.manufacturer].filter(Boolean).join(" · "))}</span>
-      </button>`).join("");
+    renderCandidates(srCandidatesList);
   } catch (e) {
     $("srCandidates").innerHTML = `<p class="sr-empty">搜索失败：${escapeHtml(e.message)}</p>`;
   }
+}
+
+// 常用药分组：扫到的码库里没有时，按用途点一下就能选，不必手打药名
+let commonGroupsCache = null;
+let commonLoading = false;
+
+function clearChipSelection() {
+  document.querySelectorAll(".sr-chip.on").forEach((el) => el.classList.remove("on"));
+}
+
+function paintChips(groups) {
+  const box = $("srChips");
+  if (!groups || !groups.length) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = groups
+    .map((g) => `<button type="button" class="sr-chip" data-group="${escapeHtml(g.id)}">${escapeHtml(g.name)}</button>`)
+    .join("");
+}
+
+async function renderCommonChips() {
+  if (commonGroupsCache) {
+    paintChips(commonGroupsCache);
+    return;
+  }
+  if (commonLoading) return;
+  commonLoading = true;
+  try {
+    const groups = await API.commonCatalog(6);
+    commonGroupsCache = (Array.isArray(groups) ? groups : []).filter((g) => g.items && g.items.length);
+    paintChips(commonGroupsCache);
+  } catch (e) {
+    $("srChips").hidden = true;
+  } finally {
+    commonLoading = false;
+  }
+}
+
+function showCommonGroup(id) {
+  const group = (commonGroupsCache || []).find((g) => g.id === id);
+  if (!group) return;
+  document.querySelectorAll(".sr-chip").forEach((el) => el.classList.toggle("on", el.dataset.group === id));
+  srCandidatesList = group.items || [];
+  renderCandidates(srCandidatesList);
 }
 
 /** 从候选里选一条：药名等信息按选中的填，编码仍用刚扫到的那个 */
@@ -1098,6 +1160,10 @@ function bindEvents() {
   $("btnSearchDrug").addEventListener("click", runDrugSearch);
   $("srSearchInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); runDrugSearch(); }
+  });
+  $("srChips").addEventListener("click", (e) => {
+    const chip = e.target.closest(".sr-chip");
+    if (chip) showCommonGroup(chip.dataset.group);
   });
   $("srCandidates").addEventListener("click", (e) => {
     const btn = e.target.closest(".sr-candidate");

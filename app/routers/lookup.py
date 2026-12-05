@@ -88,6 +88,12 @@ def search_catalog(q: str = "", limit: int = 8):
     return barcode_catalog.search(keyword, limit=min(max(limit, 1), 20))
 
 
+@router.get("/catalog/common")
+def common_catalog(per_group: int = 6):
+    """按用途分组的常见药，扫不到时可以直接点选。"""
+    return barcode_catalog.common_groups(per_group=min(max(per_group, 1), 20))
+
+
 @router.get("/settings", response_model=SettingsOut)
 def get_settings(db: Session = Depends(get_db)):
     return settings_store.load_settings(db)

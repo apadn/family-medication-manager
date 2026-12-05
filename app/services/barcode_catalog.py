@@ -10,6 +10,7 @@ import csv
 import gzip
 import io
 import os
+import re
 import threading
 from typing import Optional
 
@@ -20,6 +21,7 @@ _CSV_PATH = os.path.join(
 _lock = threading.Lock()
 _index: Optional[dict] = None
 _loaded = False
+_common_cache: dict = {}
 
 
 def _load() -> dict:
@@ -123,3 +125,99 @@ def search(keyword: str, limit: int = 8) -> list:
 
 def count() -> int:
     return len(_load())
+
+
+# 常见药按用途分组：扫到库里没有的码时，让人不必手打药名也能选到常用品种。
+# 关键词都是库里的通用名，取每组前几条不同厂家的记录。
+COMMON_GROUPS = (
+    (
+        "hypertension",
+        "降压药",
+        ("苯磺酸氨氯地平片", "硝苯地平控释片", "硝苯地平缓释片", "厄贝沙坦片", "缬沙坦胶囊",
+         "氯沙坦钾片", "替米沙坦片", "酒石酸美托洛尔片", "富马酸比索洛尔片", "培哚普利片", "吲达帕胺片"),
+    ),
+    (
+        "cold",
+        "感冒药",
+        ("感冒灵颗粒", "复方氨酚烷胺胶囊", "氨咖黄敏胶囊", "连花清瘟胶囊", "双黄连口服液",
+         "抗病毒口服液", "维C银翘片", "氨酚黄那敏颗粒"),
+    ),
+    (
+        "fever",
+        "退烧止痛",
+        ("布洛芬缓释胶囊", "布洛芬混悬液", "对乙酰氨基酚片", "阿司匹林肠溶片", "双氯芬酸钠缓释片"),
+    ),
+    (
+        "cough",
+        "止咳化痰",
+        ("盐酸氨溴索口服溶液", "氢溴酸右美沙芬口服液", "川贝枇杷糖浆", "急支糖浆", "肺力咳合剂"),
+    ),
+    (
+        "stomach",
+        "肠胃药",
+        ("蒙脱石散", "奥美拉唑肠溶胶囊", "铝碳酸镁咀嚼片", "双歧杆菌三联活菌胶囊", "多潘立酮片"),
+    ),
+    (
+        "allergy",
+        "抗过敏",
+        ("氯雷他定片", "盐酸西替利嗪片", "依巴斯汀片"),
+    ),
+)
+
+
+def common_groups(per_group: int = 6) -> list:
+    """按用途分组返回常见药，每组若干条，供未命中时点选。"""
+    cache_key = max(1, per_group)
+    if cache_key in _common_cache:
+        return _common_cache[cache_key]
+
+    index = _load()
+    if not index:
+        return []
+
+    keyword_group = {}
+    keyword_rank = {}
+    for gi, (_, _, keywords) in enumerate(COMMON_GROUPS):
+        for rank, kw in enumerate(keywords):
+            keyword_group[kw] = gi
+            keyword_rank[kw] = rank
+    ordered = sorted(keyword_group, key=len, reverse=True)
+
+    buckets = [[] for _ in COMMON_GROUPS]
+    for code, row in index.items():
+        name = (row.get("name") or "").strip()
+        if not name:
+            continue
+        for kw in ordered:
+            if kw in name:
+                gi = keyword_group[kw]
+                buckets[gi].append((keyword_rank[kw], len(name), code, row))
+                break
+
+    out = []
+    limit = max(1, per_group)
+    for gi, (gid, label, _) in enumerate(COMMON_GROUPS):
+        buckets[gi].sort(key=lambda item: (item[0], item[1]))
+        items = []
+        seen = set()
+        for _, _, code, row in buckets[gi]:
+            name = (row.get("name") or "").strip()
+            # 同一通用名只留一条，让一组里能看到几个不同品种
+            generic = re.sub(r"[（(].*?[)）]", "", name).strip()
+            if generic in seen:
+                continue
+            seen.add(generic)
+            items.append(
+                {
+                    "barcode": code,
+                    "name": name,
+                    "spec": (row.get("spec") or "").strip(),
+                    "manufacturer": (row.get("manufacturer") or "").strip(),
+                    "approval": (row.get("approval") or "").strip(),
+                }
+            )
+            if len(items) >= limit:
+                break
+        out.append({"id": gid, "name": label, "items": items})
+    _common_cache[cache_key] = out
+    return out
