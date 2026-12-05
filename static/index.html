@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>家庭药品管理</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2334C759'/%3E%3Cg transform='rotate(-45 32 32)'%3E%3Crect x='13' y='24' width='38' height='16' rx='8' fill='none' stroke='%23fff' stroke-width='4.5'/%3E%3Cpath d='M32 24v16' stroke='%23fff' stroke-width='4.5'/%3E%3C/g%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/style.css?v=1.11.0" />
+  <link rel="stylesheet" href="/static/css/style.css?v=1.12.0" />
 </head>
 <body>
 
@@ -72,6 +72,10 @@
   <symbol id="i-check" viewBox="0 0 24 24">
     <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
     <path d="M8 12.2l2.7 2.7 5.3-5.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24">
+    <path d="M12 3.6 20.2 8 12 12.4 3.8 8 12 3.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+    <path d="M3.8 12.4 12 16.8l8.2-4.4M3.8 16.4 12 20.8l8.2-4.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
   <symbol id="i-box" viewBox="0 0 24 24">
     <rect x="3.6" y="6.6" width="16.8" height="13.8" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
@@ -226,11 +230,16 @@
       </div>
 
       <div class="filterbar">
-        <div class="segmented" id="statusFilter">
-          <button class="seg active" data-status="all">全部</button>
-          <button class="seg" data-status="normal">正常</button>
-          <button class="seg" data-status="expiring">临期</button>
-          <button class="seg" data-status="expired">已过期</button>
+        <div class="filter-left">
+          <div class="segmented" id="statusFilter">
+            <button class="seg active" data-status="all">全部</button>
+            <button class="seg" data-status="normal">正常</button>
+            <button class="seg" data-status="expiring">临期</button>
+            <button class="seg" data-status="expired">已过期</button>
+          </div>
+          <button class="merge-btn" id="mergeToggle" aria-pressed="false" title="把同款多盒合成一条，其余药才看得见">
+            <svg><use href="#i-layers"/></svg><span>合并同款</span>
+          </button>
         </div>
         <div class="sort-box">
           <select id="sortSelect">
@@ -343,6 +352,7 @@
               <input type="text" id="fName" required placeholder="如：布洛芬缓释胶囊" autocomplete="off" />
               <div class="suggest-list" id="nameSuggest" hidden></div>
             </div>
+            <p class="suggest-note" id="suggestNote" hidden></p>
           </label>
           <label>规格
             <input type="text" id="fSpec" placeholder="0.3g*20粒" />
@@ -449,6 +459,22 @@
   </div>
 </div>
 
+<!-- ========== 药品详情 ========== -->
+<div class="modal" id="detailModal" hidden>
+  <div class="modal-content sheet detail-sheet">
+    <div class="grabber"></div>
+    <div class="modal-header">
+      <h2 id="detailTitle">药品详情</h2>
+      <button class="close-btn" data-close="detailModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
+    </div>
+    <div id="detailBody"></div>
+    <div class="form-actions">
+      <button type="button" class="btn plain" data-close="detailModal">关闭</button>
+      <button type="button" class="btn primary" id="btnDetailEdit">编辑</button>
+    </div>
+  </div>
+</div>
+
 <!-- ========== 设置 ========== -->
 <div class="modal" id="settingsModal" hidden>
   <div class="modal-content sheet">
@@ -541,7 +567,7 @@
 
 <script src="/static/vendor/zxing.min.js"></script>
 <script src="/static/vendor/html5-qrcode.min.js"></script>
-<script src="/static/js/scanner.js?v=1.11.0"></script>
-<script src="/static/js/app.js?v=1.11.0"></script>
+<script src="/static/js/scanner.js?v=1.12.0"></script>
+<script src="/static/js/app.js?v=1.12.0"></script>
 </body>
 </html>

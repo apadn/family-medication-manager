@@ -214,6 +214,26 @@ def get_medication(med_id: int, db: Session = Depends(get_db)):
     return _to_out(med, threshold, _same_drug_count(db, med))
 
 
+@router.get("/{med_id}/same", response_model=List[MedicationOut])
+def same_drug_boxes(med_id: int, db: Session = Depends(get_db)):
+    """同款（名称 + 规格）的全部盒，按有效期从早到晚。"""
+    med = db.query(Medication).filter(Medication.id == med_id).first()
+    if not med:
+        raise HTTPException(status_code=404, detail="药品不存在")
+    rows = (
+        db.query(Medication)
+        .filter(Medication.name == med.name, Medication.specification == med.specification)
+        .order_by(
+            Medication.expiry_date.is_(None),
+            asc(Medication.expiry_date),
+            asc(Medication.id),
+        )
+        .all()
+    )
+    threshold = settings_store.load_settings(db).expiring_threshold_days
+    return [_to_out(row, threshold, len(rows)) for row in rows]
+
+
 @router.post("", response_model=MedicationOut, status_code=201)
 def create_medication(payload: MedicationCreate, db: Session = Depends(get_db)):
     data = _fill_expiry(payload.model_dump(), derive_missing=True)

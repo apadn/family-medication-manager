@@ -30,6 +30,7 @@ const API = {
   create(data) { return this.request("/api/medications", { method: "POST", body: JSON.stringify(data) }); },
   update(id, data) { return this.request(`/api/medications/${id}`, { method: "PUT", body: JSON.stringify(data) }); },
   remove(id) { return this.request(`/api/medications/${id}`, { method: "DELETE" }); },
+  same(id) { return this.request(`/api/medications/${id}/same`); },
   consume(id) { return this.request(`/api/medications/${id}/consume`, { method: "POST" }); },
   lookup(code, name) {
     const params = new URLSearchParams();
@@ -62,6 +63,8 @@ const state = {
   keyword: "",
   user: null,
   httpsPort: 0,
+  mergeSame: false,
+  expandedGroups: new Set(),
 };
 
 // ---------- 工具 ----------
@@ -297,6 +300,28 @@ function shelfBarHtml(m) {
         </div>`;
 }
 
+const drugKey = (m) => `${m.name}\u0001${m.specification || ""}`;
+
+/** 按「名称 + 规格」分组，同款多盒一组 */
+function groupByDrug(list) {
+  const groups = new Map();
+  for (const m of list) {
+    const key = drugKey(m);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
+  }
+  return groups;
+}
+
+/** 合并同款时，这一组里最先过期的那盒当代表 */
+function pickSoonest(items) {
+  return items.reduce((a, b) => {
+    const ae = a.expiry_date || "9999-99-99";
+    const be = b.expiry_date || "9999-99-99";
+    return be < ae ? b : a;
+  });
+}
+
 function renderList() {
   const container = $("medList");
   const empty = $("emptyState");
@@ -306,7 +331,7 @@ function renderList() {
     return;
   }
   empty.hidden = true;
-  container.innerHTML = state.list.map((m) => {
+  const cardHtml = (m) => {
     const cls = m.status;
     const exp = expiryText(m);
     const expClass = m.status === "expired" ? "expired" : m.status === "expiring" ? "expiring" : m.status === "finished" ? "finished" : "normal";
@@ -374,7 +399,115 @@ function renderList() {
         </div>
       </div>
     </article>`;
-  }).join("");
+  };
+
+  const cards = [];
+  if (!state.mergeSame) {
+    state.list.forEach((m) => cards.push(cardHtml(m)));
+  } else {
+    for (const [key, items] of groupByDrug(state.list)) {
+      if (items.length === 1) { cards.push(cardHtml(items[0])); continue; }
+      const expanded = state.expandedGroups.has(key);
+      const shown = expanded ? items : [pickSoonest(items)];
+      const toggle = `<button type="button" class="group-toggle" data-group="${encodeURIComponent(key)}">${
+        expanded ? "收起同款" : `同款 ${items.length} 盒 · 展开其他 ${items.length - 1} 盒`
+      }</button>`;
+      cards.push(`<div class="med-group${expanded ? " expanded" : ""}">`);
+      // 展开后收起按钮放最上面，省得翻到最底
+      if (expanded) cards.push(toggle);
+      shown.forEach((m) => cards.push(cardHtml(m)));
+      if (!expanded) cards.push(toggle);
+      cards.push("</div>");
+    }
+  }
+  container.innerHTML = cards.join("");
+}
+
+// ---------- 药品详情 ----------
+const OPEN_STATE_TEXT = { unopened: "未开封", opened: "已开封", finished: "已用完" };
+let detailBoxes = [];
+let detailCurrent = null;
+
+function detailRow(label, value) {
+  if (value === null || value === undefined || value === "") return "";
+  return `<div class="detail-row"><span>${label}</span><b>${escapeHtml(String(value))}</b></div>`;
+}
+
+/** 后端时间按 UTC 存，展示时换成本地时间 */
+function localTime(iso) {
+  if (!iso) return "";
+  const raw = String(iso);
+  const d = new Date(raw.includes("Z") || raw.includes("+") ? raw : raw + "Z");
+  if (isNaN(d.getTime())) return raw.replace("T", " ").slice(0, 16);
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function renderDetail(m) {
+  const cls = m.status;
+  const expClass = cls === "expired" ? "expired" : cls === "expiring" ? "expiring" : cls === "finished" ? "finished" : "normal";
+  const rows = [
+    detailRow("有效期至", m.expiry_date),
+    m.open_state === "opened" && m.effective_expiry_date && m.effective_expiry_date !== m.expiry_date
+      ? detailRow("按开封计至", m.effective_expiry_date) : "",
+    detailRow("生产日期", m.production_date),
+    detailRow("保质期", m.shelf_life_months ? `${m.shelf_life_months} 个月` : ""),
+    detailRow("生产厂家", m.manufacturer),
+    detailRow("来源", m.source),
+    detailRow("开封状态", OPEN_STATE_TEXT[m.open_state] || "未开封"),
+    detailRow("开封日期", m.opened_date),
+    detailRow("开封后可用", m.days_after_open ? `${m.days_after_open} 天` : ""),
+    detailRow("库存数量", m.quantity === null || m.quantity === undefined ? "" : m.quantity),
+    detailRow("添加时间", localTime(m.added_at)),
+  ].join("");
+
+  const boxes = detailBoxes.length > 1 ? `
+    <div class="detail-group">
+      <div class="group-title">同款 ${detailBoxes.length} 盒</div>
+      <div class="same-list">
+        ${detailBoxes.map((b) => `
+          <button type="button" class="same-item${b.id === m.id ? " current" : ""}" data-box="${b.id}">
+            <span class="same-main">${escapeHtml(b.expiry_date || "未填有效期")} · ${escapeHtml(STATUS_TEXT[b.status] || "未知")}${b.id === m.id ? " · 当前" : ""}</span>
+            <span class="same-sub">${b.trace_code ? "追溯码 " + escapeHtml(b.trace_code) : b.barcode ? "条码 " + escapeHtml(b.barcode) : "未填编码"} · 库存 ${b.quantity}</span>
+          </button>`).join("")}
+      </div>
+    </div>` : "";
+
+  const codes = medCodesHtml(m);
+  $("detailBody").innerHTML = `
+    <div class="detail-head">
+      ${m.image_url ? `<img class="detail-thumb" src="${escapeHtml(m.image_url)}" alt="" onerror="this.style.display='none'" />` : ""}
+      <div class="detail-head-main">
+        <div class="detail-title">${escapeHtml(m.name)}</div>
+        ${m.specification ? `<div class="detail-sub">${escapeHtml(m.specification)}</div>` : ""}
+        <div class="detail-badges">
+          <span class="badge ${cls}">${STATUS_TEXT[cls] || "未知"}</span>
+          <span class="expiry-tag ${expClass}">${expiryText(m)}</span>
+          ${openStateBadge(m)}
+        </div>
+      </div>
+    </div>
+    ${shelfBarHtml(m)}
+    <div class="detail-group">${rows}</div>
+    ${codes ? `<div class="detail-group detail-codes">${codes}</div>` : ""}
+    ${m.remark ? `<div class="detail-group"><div class="group-title">备注</div><p class="detail-remark">${escapeHtml(m.remark)}</p></div>` : ""}
+    ${boxes}`;
+}
+
+async function openDetail(med) {
+  if (!med) return;
+  detailCurrent = med;
+  detailBoxes = [med];
+  renderDetail(med);
+  openModal("detailModal");
+  try {
+    const boxes = await API.same(med.id);
+    // 同款可能在等待期间被切换过，只在还停留在这一盒时重画
+    if (detailCurrent && detailCurrent.id === med.id && Array.isArray(boxes) && boxes.length) {
+      detailBoxes = boxes;
+      renderDetail(med);
+    }
+  } catch (e) { /* 取不到同款就只显示这一盒 */ }
 }
 
 async function renderStats() {
@@ -389,6 +522,13 @@ async function renderStats() {
     const summary = $("sidebarSummary");
     if (summary) summary.textContent = `共 ${s.total} 种 · ${s.total_quantity} 件`;
   } catch (e) { /* ignore */ }
+}
+
+function applyMergeState() {
+  const btn = $("mergeToggle");
+  if (!btn) return;
+  btn.classList.toggle("active", state.mergeSame);
+  btn.setAttribute("aria-pressed", state.mergeSame ? "true" : "false");
 }
 
 function setStatus(value) {
@@ -605,6 +745,8 @@ function resetNameSuggest() {
   clearTimeout(nameSuggest.timer);
   nameSuggest.lastAuto = "";
   autoFilled.clear();
+  const note = $("suggestNote");
+  if (note) { note.hidden = true; note.textContent = ""; }
   hideNameSuggest();
 }
 
@@ -671,10 +813,12 @@ function applySuggestion(item) {
   syncExpiryFromShelfLife();
   hideNameSuggest();
 
-  const parts = ["已沿用上次信息"];
-  if (item.same_drug_count > 1) parts.push(`同款 ${item.same_drug_count} 盒`);
-  parts.push("日期按这一盒填");
-  showToast(parts.join(" · "), "success");
+  // 只留一行静态说明，不弹提示条
+  const note = $("suggestNote");
+  note.textContent = item.same_drug_count > 1
+    ? `已沿用上次信息 · 同款 ${item.same_drug_count} 盒 · 日期按这一盒填`
+    : "已沿用上次信息 · 日期按这一盒填";
+  note.hidden = false;
 }
 
 async function queryNameSuggest(q) {
@@ -1349,12 +1493,24 @@ function bindEvents() {
       await copyCode(codeEl.dataset.code);
       return;
     }
-    const btn = e.target.closest("button[data-action]");
-    if (!btn) return;
+    const groupBtn = e.target.closest(".group-toggle");
+    if (groupBtn) {
+      const key = decodeURIComponent(groupBtn.dataset.group);
+      if (state.expandedGroups.has(key)) state.expandedGroups.delete(key);
+      else state.expandedGroups.add(key);
+      renderList();
+      return;
+    }
     const card = e.target.closest(".med-card");
+    if (!card) return;
     const id = parseInt(card.dataset.id, 10);
     const med = state.list.find((m) => m.id === id);
     if (!med) return;
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) {          // 点卡片空白处看详情
+      openDetail(med);
+      return;
+    }
     const action = btn.dataset.action;
     if (action === "edit") {
       openForm(med);
@@ -1395,6 +1551,35 @@ function bindEvents() {
         await refreshAll();
       } catch (err) { showToast("操作失败：" + err.message, "error"); }
     }
+  });
+
+  // 详情弹窗：点同款切换、点编码复制、进编辑
+  $("detailBody").addEventListener("click", async (e) => {
+    const codeEl = e.target.closest(".med-code");
+    if (codeEl) { await copyCode(codeEl.dataset.code); return; }
+    const box = e.target.closest(".same-item");
+    if (!box) return;
+    const next = detailBoxes.find((b) => b.id === Number(box.dataset.box));
+    if (!next) return;
+    detailCurrent = next;
+    renderDetail(next);
+  });
+  $("btnDetailEdit").addEventListener("click", () => {
+    if (!detailCurrent) return;
+    const med = detailCurrent;
+    closeModal("detailModal");
+    openForm(med);
+  });
+
+  // 合并同款：把同款多盒合成一条，其他药才看得见
+  try { state.mergeSame = localStorage.getItem("fm.mergeSame") === "1"; } catch (e) { state.mergeSame = false; }
+  applyMergeState();
+  $("mergeToggle").addEventListener("click", () => {
+    state.mergeSame = !state.mergeSame;
+    if (!state.mergeSame) state.expandedGroups.clear();
+    try { localStorage.setItem("fm.mergeSame", state.mergeSame ? "1" : "0"); } catch (e) { /* 隐私模式忽略 */ }
+    applyMergeState();
+    renderList();
   });
 
   // 扫码手动查询
