@@ -481,6 +481,20 @@ async function submitForm(e) {
 // ---------- 扫描 ----------
 let scanHandled = false;
 let pendingScan = null;
+let scanHintTimer = 0;
+
+/** 对着几秒还没结果时给一句可操作的提示，避免干等 */
+function armScanHint() {
+  clearTimeout(scanHintTimer);
+  scanHintTimer = setTimeout(() => {
+    if (scanHandled) return;
+    $("scanStatus").textContent = "还没识别到，把镜头靠近一点，避开反光和折痕";
+  }, 4500);
+}
+function clearScanHint() {
+  clearTimeout(scanHintTimer);
+  scanHintTimer = 0;
+}
 
 function setScanStage(placeholderText) {
   $("scanPlaceholder").hidden = placeholderText === "";
@@ -519,6 +533,7 @@ function scanBeep() {
 }
 
 function hideScanResult() {
+  clearScanHint();
   $("scanResult").hidden = true;
   $("srRows").innerHTML = "";
   $("scanShot").hidden = true;
@@ -610,6 +625,7 @@ function scanCallbacks() {
         $("btnTorch").hidden = !Scanner.hasTorch();
         $("btnFlipCam").hidden = false;
         $("scanStatus").textContent = "把条形码放进框里，识别到会自动查询";
+        armScanHint();
       }
     },
   };
@@ -626,6 +642,7 @@ function classifyCode(code) {
 async function onScanResult(code, shotUrl) {
   if (scanHandled) return;
   scanHandled = true;
+  clearScanHint();
   scanBeep();
 
   const shot = shotUrl || Scanner.snapshot();
@@ -651,6 +668,7 @@ async function onScanResult(code, shotUrl) {
 
 const SCAN_SOURCE_LABEL = {
   inventory: "药箱记录",
+  catalog: "内置条码库",
   external: "药品数据接口",
   builtin: "内置药品库",
   openfda: "公开药品库",
@@ -665,7 +683,11 @@ function renderScanResult(result, code) {
   $("srBadgeIcon").setAttribute("href", found ? "#i-check" : "#i-info");
   $("srTitle").textContent = found ? (result.name || "未命名药品") : "没查到这份药品";
   const sourceLabel = found ? SCAN_SOURCE_LABEL[result.source] || "" : "";
-  $("srSub").textContent = sourceLabel ? `${code} · ${sourceLabel}` : code;
+  if (found) {
+    $("srSub").textContent = sourceLabel ? `${code} · ${sourceLabel}` : code;
+  } else {
+    $("srSub").textContent = (result && result.message) || "可以手动补充信息";
+  }
 
   const rows = [];
   const push = (k, v) => {

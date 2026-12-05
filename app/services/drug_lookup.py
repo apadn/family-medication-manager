@@ -246,6 +246,41 @@ def _builtin_to_result(drug: dict, name: str = "") -> LookupResult:
     )
 
 
+def _from_catalog(code: str) -> Optional[LookupResult]:
+    """内置药品条码库（4.7 万条 69 码），离线即时命中。"""
+    from . import barcode_catalog
+
+    row = barcode_catalog.lookup(code)
+    if not row:
+        return None
+
+    approval = (row.get("approval") or "").strip()
+    if approval and not approval.startswith("国药准字"):
+        approval = "国药准字" + approval
+
+    notes = []
+    if approval:
+        notes.append(approval)
+    form = (row.get("form") or "").strip()
+    if form:
+        notes.append(form)
+    if (row.get("otc") or "").strip() == "1":
+        notes.append("处方药")
+    indication = (row.get("indication") or "").strip()
+    if indication:
+        notes.append(indication[:24] + ("…" if len(indication) > 24 else ""))
+
+    return LookupResult(
+        found=True,
+        source="catalog",
+        name=(row.get("name") or "").strip(),
+        specification=(row.get("spec") or "").strip(),
+        manufacturer=(row.get("manufacturer") or "").strip(),
+        remark=" · ".join(notes),
+        message="已从内置药品条码库查到",
+    )
+
+
 def _first(value) -> str:
     """OpenFDA 的字段多为列表，取第一个非空值。"""
     if isinstance(value, list):
@@ -314,7 +349,7 @@ def lookup(
     api_template: str = "",
     openfda_enabled: bool = True,
 ) -> LookupResult:
-    """综合查询链：外部自定义 API -> 内置离线库 -> OpenFDA 免费公开库。"""
+    """综合查询链：内置条码库 -> 自定义 API -> 内置离线库 -> OpenFDA。"""
     code = (code or "").strip()
     name = (name or "").strip()
     parsed = normalize_code(code)
@@ -323,11 +358,15 @@ def lookup(
 
     result: Optional[LookupResult] = None
 
-    # 1. 用户自定义外部 API（用户明确配置，优先级最高）
-    if api_template:
+    # 1. 内置药品条码库（4.7 万条，离线即时命中，不联网）
+    if barcode:
+        result = _from_catalog(barcode)
+
+    # 2. 用户自定义外部 API（没本地数据时再联网）
+    if result is None and api_template:
         result = _from_external(api_template, code=code, name=name)
 
-    # 2. 内置离线库（本地、快、对常见药品/中文名命中率高）
+    # 3. 内置离线库（本地、快、对常见药品/中文名命中率高）
     if result is None and (barcode or trace):
         drug = _from_builtin_by_code(barcode or trace) or _from_builtin_by_code(code)
         if drug:
@@ -338,7 +377,7 @@ def lookup(
         if drug:
             result = _builtin_to_result(drug, name=name)
 
-    # 3. OpenFDA 公益免费源（补充进口药/英文名）
+    # 4. OpenFDA 公益免费源（补充进口药/英文名）
     if result is None and openfda_enabled and name:
         result = _from_openfda(name)
 
@@ -347,7 +386,7 @@ def lookup(
             found=False,
             source="none",
             name=name,
-            message="未查询到该药品信息，可手动补充",
+            message="这个条码没有公开的药品数据，填一次名称即可，之后同码会自动带出",
         )
 
     # 统一用归一化后的码回填，避免把 20 位追溯码塞进条形码字段

@@ -61,7 +61,7 @@ def lookup_drug(
     name: str = "",
     db: Session = Depends(get_db),
 ):
-    """按条码/追溯码或名称查询药品信息（药箱历史 -> 外部 API -> 内置库）。"""
+    """按条码/追溯码或名称查询药品信息（药箱历史 -> 内置条码库 -> 外部 API）。"""
     if not code and not name:
         raise HTTPException(status_code=400, detail="请提供 code 或 name")
 

@@ -1,18 +1,24 @@
 /**
- * 扫码模块：自己管理摄像头与取帧循环，不再依赖 html5-qrcode 的实时扫描。
+ * 扫码模块：自己管理摄像头，用 ZXing 直接从 canvas 像素解码。
  *
- * 原因：库自带的实时扫描把整帧降采样后送解码，条码在画面里占比一小条时
- * 经常解不出来（拍照识别却没问题，因为照片是原分辨率）。这里改成从视频里
- * 裁出取景框那一条再解码，条码像素更密，命中率明显更高。
- * 优先用浏览器原生 BarcodeDetector（快），不支持时回落到库内置的 ZXing。
+ * 之前慢的原因：每帧先把 canvas 转成 JPEG、包成 File，再交给 html5-qrcode 的
+ * scanFile；它内部还要重新加载图片、再画一次 canvas 才解码。一次 100ms 以上，
+ * 实际只有 3–5 帧/秒，所以要对着很久。现在直接读像素解码，单帧 3–13ms，
+ * 每帧解两个区域，基本是“对上就出结果”。
+ *
+ * 每帧解两块：
+ *   1. 取景框区域（原生分辨率，小码也够清晰）；
+ *   2. 整幅画面（缩小到 1000 宽）——码没完全落在框里也能扫到。
  */
 const Scanner = (() => {
   const state = {
     stream: null,
     video: null,
-    canvas: null,
-    ctx: null,
-    decoder: null,
+    regionCanvas: null,
+    regionCtx: null,
+    fullCanvas: null,
+    fullCtx: null,
+    reader: null,
     loopId: 0,
     running: false,
     torchOn: false,
@@ -21,18 +27,19 @@ const Scanner = (() => {
     resultHandler: null,
     lastCode: "",
     lastAt: 0,
-    detector: null,
-    detectorBroken: false,
+    lastFrameAt: -1,
+    stats: { frames: 0, hits: 0, lastMs: 0, avgMs: 0 },
   };
 
-  const NATIVE_FORMATS = [
-    "ean_13", "ean_8", "upc_a", "upc_e",
-    "code_128", "code_39", "code_93", "itf", "codabar",
-    "qr_code", "data_matrix", "pdf417", "aztec",
+  // 一维药盒码为主，二维（DataMatrix 追溯码 / QR）也要支持
+  const FORMATS = [
+    "EAN_13", "EAN_8", "UPC_A", "UPC_E",
+    "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR",
+    "QR_CODE", "DATA_MATRIX", "PDF_417",
   ];
 
   function libReady() {
-    return typeof Html5Qrcode !== "undefined";
+    return typeof ZXing !== "undefined";
   }
 
   /** 摄像头能否使用；返回 null 表示可用，否则返回 {code, message, hint}。 */
@@ -74,9 +81,10 @@ const Scanner = (() => {
   /** 命中去重后交给上层，返回是否真正发出。 */
   function emitResult(code) {
     const now = Date.now();
-    if (code === state.lastCode && now - state.lastAt < 1200) return false;
+    if (code === state.lastCode && now - state.lastAt < 1500) return false;
     state.lastCode = code;
     state.lastAt = now;
+    state.stats.hits += 1;
     if (typeof navigator !== "undefined" && navigator.vibrate) {
       try { navigator.vibrate(35); } catch (e) { /* ignore */ }
     }
@@ -84,143 +92,125 @@ const Scanner = (() => {
     return true;
   }
 
-  /** 解码用的隐藏容器，ZXing 需要一个挂载点。 */
-  function ensureDecoder() {
-    if (state.decoder) return state.decoder;
-    let holder = document.getElementById("scanDecoder");
-    if (!holder) {
-      holder = document.createElement("div");
-      holder.id = "scanDecoder";
-      holder.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden";
-      document.body.appendChild(holder);
-    }
-    const opts = { verbose: false };
-    const F = typeof Html5QrcodeSupportedFormats !== "undefined" ? Html5QrcodeSupportedFormats : null;
-    if (F) {
-      opts.formatsToSupport = [
-        F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E,
-        F.CODE_128, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR,
-        F.QR_CODE, F.DATA_MATRIX, F.PDF_417,
-      ].filter((v) => v !== undefined);
-    }
-    state.decoder = new Html5Qrcode("scanDecoder", opts);
-    return state.decoder;
+  function ensureReader() {
+    if (state.reader) return state.reader;
+    if (!libReady()) return null;
+    const reader = new ZXing.MultiFormatReader();
+    const hints = new Map();
+    const formats = FORMATS.map((name) => ZXing.BarcodeFormat[name]).filter((v) => v !== undefined);
+    if (formats.length) hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
+    reader.setHints(hints);
+    state.reader = reader;
+    return reader;
   }
 
-  /** 原生 BarcodeDetector 不可用时返回 null，之后都用 ZXing。 */
-  function ensureNativeDetector() {
-    if (state.detector) return state.detector;
-    if (state.detectorBroken) return null;
-    if (typeof window.BarcodeDetector === "undefined") {
-      state.detectorBroken = true;
-      return null;
-    }
+  /** 直接从 canvas 解一帧。解不出是常态，返回空串而不是抛错。 */
+  function decodeCanvas(canvas) {
+    const reader = ensureReader();
+    if (!reader || !canvas.width || !canvas.height) return "";
     try {
-      state.detector = new window.BarcodeDetector({ formats: NATIVE_FORMATS });
-    } catch (e) {
-      try {
-        state.detector = new window.BarcodeDetector();
-      } catch (e2) {
-        state.detector = null;
-        state.detectorBroken = true;
-      }
-    }
-    return state.detector;
-  }
-
-  /**
-   * 从视频里裁出取景框对应的一条，转成 canvas。
-   * 取景框是舞台的 84% 宽 × 46% 高，约 2.4:1，条码正好落在里面。
-   */
-  function grabFrame() {
-    const video = state.video;
-    if (!video || !video.videoWidth || !video.videoHeight) return null;
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    const ratio = 2.4;
-    let cw = Math.round(vw * 0.9);
-    let ch = Math.round(cw / ratio);
-    if (ch > vh * 0.92) {
-      ch = Math.round(vh * 0.92);
-      cw = Math.round(ch * ratio);
-    }
-    const sx = Math.round((vw - cw) / 2);
-    const sy = Math.round((vh - ch) / 2);
-    // 超过 1280 宽对解码没帮助，反而拖慢每帧耗时
-    const scale = Math.min(1, 1280 / cw);
-    const canvas = state.canvas;
-    if (!canvas) return null;
-    canvas.width = Math.max(1, Math.round(cw * scale));
-    canvas.height = Math.max(1, Math.round(ch * scale));
-    try {
-      state.ctx.drawImage(video, sx, sy, cw, ch, 0, 0, canvas.width, canvas.height);
-    } catch (e) {
-      return null;
-    }
-    return canvas;
-  }
-
-  function canvasToBlob(canvas) {
-    return new Promise((resolve) => {
-      try {
-        canvas.toBlob(resolve, "image/jpeg", 0.92);
-      } catch (e) {
-        resolve(null);
-      }
-    });
-  }
-
-  async function decodeFrame(canvas) {
-    const native = ensureNativeDetector();
-    if (native) {
-      try {
-        const found = await native.detect(canvas);
-        if (found && found.length) {
-          const value = String(found[0].rawValue || "").trim();
-          if (value) return value;
-        }
-        // 原生检测器正常但没结果，说明这一帧确实没有码
-        return "";
-      } catch (e) {
-        // 某台设备上检测器存在却解不了，退回 ZXing
-        state.detector = null;
-        state.detectorBroken = true;
-      }
-    }
-    const blob = await canvasToBlob(canvas);
-    if (!blob) return "";
-    // scanFile 只认 File，直接传 Blob 会抛 "imageFile argument is mandatory"
-    const file = typeof File === "function"
-      ? new File([blob], "frame.jpg", { type: "image/jpeg" })
-      : blob;
-    try {
-      const decoder = ensureDecoder();
-      const text = await decoder.scanFile(file, false);
+      const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+      const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
+      const found = reader.decode(bitmap);
+      const text = found && found.getText ? found.getText() : "";
       return String(text || "").trim();
     } catch (e) {
       return "";
     }
   }
 
-  async function loop() {
-    if (!state.running) return;
-    state.loopId = 0;
-    const started = performance.now();
-    let hit = false;
+  /** 把视频的一块区域画到复用的 canvas 上，宽度上限避免大图拖慢解码。 */
+  function paint(target, ctx, video, sx, sy, sw, sh, maxWidth) {
+    if (!target || !ctx) return null;
+    const scale = Math.min(1, maxWidth / sw);
+    target.width = Math.max(1, Math.round(sw * scale));
+    target.height = Math.max(1, Math.round(sh * scale));
     try {
-      const canvas = grabFrame();
-      if (canvas) {
-        const code = await decodeFrame(canvas);
-        if (code) hit = emitResult(code);
-      }
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, target.width, target.height);
     } catch (e) {
-      // 单帧失败不影响循环
+      return null;
     }
+    return target;
+  }
+
+  /** 取景框附近的区域，按原生分辨率取，条码像素最密。 */
+  function grabRegion() {
+    const video = state.video;
+    if (!video || !video.videoWidth || !video.videoHeight) return null;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const w = Math.round(vw * 0.86);
+    const h = Math.round(vh * 0.58);
+    return paint(
+      state.regionCanvas, state.regionCtx, video,
+      Math.round((vw - w) / 2), Math.round((vh - h) / 2), w, h, 1440
+    );
+  }
+
+  /** 整幅画面，缩小解码，兜住“码压在框边上”的情况。 */
+  function grabFull() {
+    const video = state.video;
+    if (!video || !video.videoWidth || !video.videoHeight) return null;
+    return paint(
+      state.fullCanvas, state.fullCtx, video,
+      0, 0, video.videoWidth, video.videoHeight, 1000
+    );
+  }
+
+  /** 解一帧：先框内，再整幅。整幅那趟隔帧做，省一半开销。 */
+  function scanOnce() {
+    const started = performance.now();
+    let code = "";
+    const region = grabRegion();
+    if (region) code = decodeCanvas(region);
+    if (!code && state.stats.frames % 2 === 0) {
+      const full = grabFull();
+      if (full) code = decodeCanvas(full);
+    }
+    const cost = performance.now() - started;
+    state.stats.frames += 1;
+    state.stats.lastMs = Math.round(cost);
+    state.stats.avgMs = Math.round(
+      state.stats.avgMs ? state.stats.avgMs * 0.8 + cost * 0.2 : cost
+    );
+    return code;
+  }
+
+  function schedule(delay) {
     if (!state.running) return;
-    const native = !!state.detector;
-    const budget = native ? 90 : 170;
-    const wait = Math.max(50, budget - (performance.now() - started));
-    state.loopId = setTimeout(loop, hit ? budget : wait);
+    state.loopId = setTimeout(loop, delay);
+  }
+
+  function loop() {
+    state.loopId = 0;
+    if (!state.running) return;
+    const video = state.video;
+    if (!video || video.readyState < 2) {
+      schedule(40);
+      return;
+    }
+    // 摄像头没出新的帧就不重复解，省电也省 CPU
+    if (video.currentTime === state.lastFrameAt) {
+      schedule(12);
+      return;
+    }
+    state.lastFrameAt = video.currentTime;
+
+    const started = performance.now();
+    let code = "";
+    try {
+      code = scanOnce();
+    } catch (e) {
+      code = "";
+    }
+    if (code) {
+      const sent = emitResult(code);
+      // 已经交给上层查询了，等界面切走；没发出去（重复码）就继续扫
+      schedule(sent ? 120 : 33);
+      return;
+    }
+    // 单帧约 4–10ms，这里压到 33ms 一次，既够快又不把 CPU 跑满
+    schedule(Math.max(0, 33 - (performance.now() - started)));
   }
 
   async function attach(stream) {
@@ -246,9 +236,11 @@ const Scanner = (() => {
       });
     }
 
-    if (!state.canvas) {
-      state.canvas = document.createElement("canvas");
-      state.ctx = state.canvas.getContext("2d", { alpha: false });
+    if (!state.regionCanvas) {
+      state.regionCanvas = document.createElement("canvas");
+      state.regionCtx = state.regionCanvas.getContext("2d", { alpha: false, willReadFrequently: true });
+      state.fullCanvas = document.createElement("canvas");
+      state.fullCtx = state.fullCanvas.getContext("2d", { alpha: false, willReadFrequently: true });
     }
 
     try {
@@ -262,9 +254,10 @@ const Scanner = (() => {
     }
 
     state.running = true;
-    state.detectorBroken = false;
     state.lastCode = "";
     state.lastAt = 0;
+    state.lastFrameAt = -1;
+    state.stats = { frames: 0, hits: 0, lastMs: 0, avgMs: 0 };
     loop();
   }
 
@@ -291,6 +284,8 @@ const Scanner = (() => {
     const camId = state.preferredDeviceId;
     const ladders = [];
     const base = camId ? { deviceId: { exact: camId } } : { facingMode: { ideal: "environment" } };
+    // 分辨率越高，小码的像素越密。解码只取 1440 宽的裁剪区，所以高分辨率不多花解码时间。
+    ladders.push({ ...base, width: { ideal: 3840 }, height: { ideal: 2160 }, advanced: [{ focusMode: "continuous" }] });
     ladders.push({ ...base, width: { ideal: 1920 }, height: { ideal: 1080 }, advanced: [{ focusMode: "continuous" }] });
     ladders.push({ ...base, width: { ideal: 1280 }, height: { ideal: 720 } });
     ladders.push(base);
@@ -322,10 +317,6 @@ const Scanner = (() => {
     if (state.loopId) {
       clearTimeout(state.loopId);
       state.loopId = 0;
-    }
-    if (state.decoder) {
-      try { await state.decoder.clear(); } catch (e) { /* ignore */ }
-      state.decoder = null;
     }
     if (state.stream) {
       state.stream.getTracks().forEach((t) => { try { t.stop(); } catch (e) { /* ignore */ } });
@@ -380,12 +371,12 @@ const Scanner = (() => {
     if (!state.running) return false;
     const prevHandler = state.resultHandler;
     try {
-      const devices = await Html5Qrcode.getCameras();
-      if (!devices || devices.length < 2) return false;
-      let current = state.preferredDeviceId || "";
-      let index = devices.findIndex((d) => d.id === current);
+      const devices = (await navigator.mediaDevices.enumerateDevices())
+        .filter((d) => d.kind === "videoinput" && d.deviceId);
+      if (devices.length < 2) return false;
+      let index = devices.findIndex((d) => d.deviceId === state.preferredDeviceId);
       index = (index + 1) % devices.length;
-      state.preferredDeviceId = devices[index].id;
+      state.preferredDeviceId = devices[index].deviceId;
       await stop();
       return await start({ ...opts, onResult: opts.onResult || prevHandler });
     } catch (e) {
@@ -393,10 +384,54 @@ const Scanner = (() => {
     }
   }
 
+  function loadImage(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function drawToCanvas(img, maxWidth, rotate) {
+    const scale = Math.min(1, maxWidth / img.naturalWidth);
+    const w = Math.round(img.naturalWidth * scale);
+    const h = Math.round(img.naturalHeight * scale);
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
+    if (rotate) {
+      canvas.width = h;
+      canvas.height = w;
+      ctx.translate(h / 2, w / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    } else {
+      canvas.width = w;
+      canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+    }
+    return canvas;
+  }
+
   /** 从拍照/相册的图片里识别，适用于没有摄像头权限的场景。 */
   async function scanImage(file) {
-    if (!libReady()) return { ok: false, message: "扫码组件未加载" };
     if (!file) return { ok: false, message: "没有选择图片" };
+    const url = URL.createObjectURL(file);
+    const img = await loadImage(url);
+    URL.revokeObjectURL(url);
+    if (!img) return { ok: false, message: "这张图读不出来，换一张试试" };
+
+    // 先自己解（快，且能试横向 / 竖着拍的情况）
+    for (const rotate of [false, true]) {
+      const canvas = drawToCanvas(img, 2000, rotate);
+      const text = decodeCanvas(canvas);
+      if (text) return { ok: true, message: text };
+    }
+
+    // 再交给 html5-qrcode 兜底，它对畸变、反光的照片更宽容
+    if (typeof Html5Qrcode === "undefined") {
+      return { ok: false, message: "这张图里没找到条码，靠近一点、把条码拍清楚再试" };
+    }
     const holder = document.createElement("div");
     holder.id = "scanFileHolder";
     holder.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden";
@@ -419,5 +454,10 @@ const Scanner = (() => {
     }
   }
 
-  return { start, stop, snapshot, scanImage, toggleTorch, hasTorch, switchCamera, cameraIssue, libReady };
+  /** 供排查用：当前帧耗时与命中数 */
+  function debug() {
+    return { ...state.stats, running: state.running, reader: !!state.reader };
+  }
+
+  return { start, stop, snapshot, scanImage, toggleTorch, hasTorch, switchCamera, cameraIssue, libReady, debug };
 })();

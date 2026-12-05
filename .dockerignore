@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
 *.pyo
-data/
+/data/
 .env
 .git/
 .gitignore

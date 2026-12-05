@@ -116,16 +116,18 @@ docker compose down             # 停止并移除容器（数据保留在 ./data
 系统按以下优先级查询药品信息，任一命中即返回：
 
 1. **药箱历史**——同一个条码 / 追溯码扫过一次并保存后，下次直接带出名称、规格、厂家、来源（有效期按新扫到的码或手动填写，不沿用旧记录）。
-2. **自定义外部 API**（设置里配置）——可对接阿里健康追溯码、数脉等需 key 的服务。
-3. **内置离线库**（`app/data/drugs_db.json`）——常见药品，支持中文名检索，本地即时返回。
-4. **OpenFDA 免费公开库**（默认开启）——完全免费、无需 key，只覆盖美国上市药品，适合进口药 / 英文名；国内网络偶有波动，查不到会自动回退。
+2. **内置药品条码库**——`app/data/drug_barcodes.csv.gz`，4.7 万条 69 码，含通用名、商品名、注册规格、生产企业、批准文号、剂型与适应症。完全离线，扫码即出，不联网也不消耗任何配额。
+3. **自定义外部 API**（设置里配置）——可对接阿里健康追溯码、数脉等需 key 的服务。
+4. **内置离线库**（`app/data/drugs_db.json`）——常见药品，支持中文名检索。
+5. **OpenFDA 免费公开库**（默认开启）——完全免费、无需 key，只覆盖美国上市药品，适合进口药 / 英文名。
 
-### 关于「公益免费 API」的说明
+条码库只读压缩包，2.3 MB，首次查询时加载进内存，之后是字典命中，单次不到 1 毫秒。数据来自公开整理的 [药品条码数据集](https://github.com/EricLiuCN/barcode)，如发现某条记录不准，直接改 `drug_barcodes.csv.gz` 里的对应行即可。
+
+### 关于联网数据源
 
 - **国家药监局（NMPA）**：数据权威，但只有网页查询，无公开免费 REST API，反爬强，不适合内置。
-- **阿里健康追溯码 API**：官方标注「免费、无需授权」，但需在阿里开放平台注册应用、用 AppKey 做 TOP 签名，可自行封装后填入「自定义 API」。
+- **商业药品条码接口**（无码科技、阿里健康、数脉等）：覆盖最全，但都要 appid / key，按调用计费，不适合个人部署。需要时自行封装后填入「自定义 API」。
 - **OpenFDA**：真正开箱即用的公益免费药品 API，系统已内置（可在设置中关闭）。
-- **国产药条码查询 API**（数脉、药品导航等）：通常需注册付费，购买后可填入「自定义 API」。
 
 ### 自定义外部 API 接入格式
 
@@ -166,18 +168,20 @@ https://your-api.com/drug?code={code}
 │   │   └── lookup.py        # 药品查询 / 设置 / 通知
 │   ├── services/
 │   │   ├── auth.py          # 密码哈希与会话校验
-│   │   ├── drug_lookup.py   # 条码解析 + 外部 API + 内置库查询
+│   │   ├── drug_lookup.py   # 条码解析 + 查询链
+│   │   ├── barcode_catalog.py  # 内置 4.7 万条药品条码库
 │   │   ├── notifier.py      # Bark / Webhook
 │   │   ├── settings_store.py
 │   │   ├── expiry.py        # 过期计算
 │   │   └── scheduler.py     # 每日临期检查
 │   └── data/
-│       └── drugs_db.json    # 内置药品库
+│       ├── drugs_db.json        # 内置常见药品（按名称）
+│       └── drug_barcodes.csv.gz # 内置条码库（4.7 万条 69 码）
 └── static/
     ├── index.html
     ├── css/style.css
     ├── js/{app.js, scanner.js}
-    └── vendor/html5-qrcode.min.js   # 本地化的扫码解码库
+    └── vendor/                      # 本地化解码库（zxing + html5-qrcode）
 ```
 
 ## 本地开发（不用 Docker）

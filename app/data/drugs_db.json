@@ -1,0 +1,550 @@
+[
+  {
+    "name": "阿莫西林胶囊",
+    "specification": "0.25g*24粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000011"],
+    "remark": "青霉素类抗生素，用于敏感菌引起的感染，需遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "布洛芬缓释胶囊",
+    "specification": "0.3g*20粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000028"],
+    "remark": "解热镇痛，用于缓解头痛、关节痛、牙痛及发热。",
+    "image_url": ""
+  },
+  {
+    "name": "对乙酰氨基酚片",
+    "specification": "0.5g*20片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000035"],
+    "remark": "解热镇痛，用于感冒发热、头痛。注意不要与含同成分复方感冒药叠加。",
+    "image_url": ""
+  },
+  {
+    "name": "连花清瘟胶囊",
+    "specification": "0.35g*24粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "中成药",
+    "barcodes": ["6900000000042"],
+    "remark": "清瘟解毒、宣肺泄热，用于流行性感冒属热毒袭肺证。",
+    "image_url": ""
+  },
+  {
+    "name": "板蓝根颗粒",
+    "specification": "10g*20袋",
+    "manufacturer": "通用制药（示例）",
+    "channel": "中成药",
+    "barcodes": ["6900000000059"],
+    "remark": "清热解毒、凉血利咽，用于咽喉肿痛、口咽干燥。",
+    "image_url": ""
+  },
+  {
+    "name": "感冒灵颗粒",
+    "specification": "10g*9袋",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000066"],
+    "remark": "解热镇痛，用于感冒引起的头痛、发热、鼻塞、流涕。",
+    "image_url": ""
+  },
+  {
+    "name": "藿香正气水",
+    "specification": "10ml*10支",
+    "manufacturer": "通用制药（示例）",
+    "channel": "中成药",
+    "barcodes": ["6900000000073"],
+    "remark": "解表化湿、理气和中，用于外感风寒、内伤湿滞。含酒精，服后勿驾车。",
+    "image_url": ""
+  },
+  {
+    "name": "维生素C片",
+    "specification": "100mg*100片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "营养补充",
+    "barcodes": ["6900000000080"],
+    "remark": "补充维生素C，用于预防或治疗维生素C缺乏。",
+    "image_url": ""
+  },
+  {
+    "name": "阿司匹林肠溶片",
+    "specification": "100mg*30片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000097"],
+    "remark": "抗血小板聚集，用于心脑血管疾病预防，需遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "硝苯地平控释片",
+    "specification": "30mg*7片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000103"],
+    "remark": "钙通道阻滞剂，用于高血压、心绞痛，整片吞服勿掰开。",
+    "image_url": ""
+  },
+  {
+    "name": "二甲双胍片",
+    "specification": "0.5g*20片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000110"],
+    "remark": "双胍类降糖药，用于2型糖尿病，需遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "奥美拉唑肠溶胶囊",
+    "specification": "20mg*14粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000127"],
+    "remark": "质子泵抑制剂，用于胃酸过多、胃溃疡、反流性食管炎。",
+    "image_url": ""
+  },
+  {
+    "name": "蒙脱石散",
+    "specification": "3g*10袋",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000134"],
+    "remark": "止泻药，用于成人及儿童急、慢性腹泻。",
+    "image_url": ""
+  },
+  {
+    "name": "氯雷他定片",
+    "specification": "10mg*6片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000141"],
+    "remark": "抗组胺药，用于缓解过敏性鼻炎、荨麻疹等过敏症状。",
+    "image_url": ""
+  },
+  {
+    "name": "碘伏消毒液",
+    "specification": "100ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "外用消毒",
+    "barcodes": ["6900000000158"],
+    "remark": "皮肤黏膜消毒，用于伤口及皮肤表面消毒。开封后建议 30 天内用完。",
+    "image_url": "",
+    "days_after_open": 30
+  },
+  {
+    "name": "云南白药气雾剂",
+    "specification": "85g",
+    "manufacturer": "通用制药（示例）",
+    "channel": "中成药（外用）",
+    "barcodes": ["6900000000165"],
+    "remark": "活血散瘀、消肿止痛，用于跌打损伤、肌肉酸痛。仅外用。",
+    "image_url": ""
+  },
+  {
+    "name": "创可贴",
+    "specification": "20片装",
+    "manufacturer": "通用医疗（示例）",
+    "channel": "家庭常备",
+    "barcodes": ["6900000000172"],
+    "remark": "小创口止血包扎，family 常备。",
+    "image_url": ""
+  },
+  {
+    "name": "开塞露",
+    "specification": "20ml*5支",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000189"],
+    "remark": "用于便秘，润滑并刺激肠壁促进排便。",
+    "image_url": ""
+  },
+  {
+    "name": "红霉素眼膏",
+    "specification": "2g",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（外用）",
+    "barcodes": ["6900000000200"],
+    "remark": "眼部抗菌药膏。开封后建议 28 天内用完。",
+    "image_url": "",
+    "days_after_open": 28
+  },
+  {
+    "name": "氯霉素滴眼液",
+    "specification": "8ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000217"],
+    "remark": "抗生素滴眼液。开封后使用不超过 28 天，勿长期使用。",
+    "image_url": "",
+    "days_after_open": 28
+  },
+  {
+    "name": "左氧氟沙星滴眼液",
+    "specification": "5ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000224"],
+    "remark": "抗菌滴眼液。开封后建议 28 天内用完。",
+    "image_url": "",
+    "days_after_open": 28
+  },
+  {
+    "name": "健胃消食片",
+    "specification": "0.8g*32片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药（中成药）",
+    "barcodes": ["6900000000231"],
+    "remark": "健胃消食，用于脾胃虚弱所致食积。",
+    "image_url": ""
+  },
+  {
+    "name": "牛黄解毒片",
+    "specification": "0.3g*24片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药（中成药）",
+    "barcodes": ["6900000000248"],
+    "remark": "清热解毒，用于火热内盛、咽喉肿痛。",
+    "image_url": ""
+  },
+  {
+    "name": "复方甘草片",
+    "specification": "100片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000255"],
+    "remark": "镇咳祛痰，含阿片成分，不宜长期服用。",
+    "image_url": ""
+  },
+  {
+    "name": "速效救心丸",
+    "specification": "40mg*60粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "中成药",
+    "barcodes": ["6900000000262"],
+    "remark": "行气活血、祛瘀止痛，用于气滞血瘀型冠心病、心绞痛，随身携带。",
+    "image_url": ""
+  },
+  {
+    "name": "莫匹罗星软膏",
+    "specification": "5g",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（外用）",
+    "barcodes": ["6900000000279"],
+    "remark": "局部外用抗生素，用于脓疱疮、毛囊炎等皮肤感染。",
+    "image_url": ""
+  },
+  {
+    "name": "云南白药膏",
+    "specification": "6.5cm*10cm*5片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "中成药（外用）",
+    "barcodes": ["6900000000286"],
+    "remark": "活血散瘀、消肿止痛。外用贴膏，皮肤破损处禁用。",
+    "image_url": ""
+  },
+  {
+    "name": "布洛芬混悬液",
+    "specification": "100ml:2g",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药（儿童）",
+    "barcodes": ["6900000000293"],
+    "remark": "儿童退热镇痛。开封后建议 1 个月内用完，避免污染。",
+    "image_url": "",
+    "days_after_open": 30
+  },
+  {
+    "name": "苯磺酸氨氯地平片",
+    "specification": "5mg*7片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000300"],
+    "remark": "钙通道阻滞剂，用于高血压、慢性稳定型心绞痛，通常每日一次，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "缬沙坦胶囊",
+    "specification": "80mg*7粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000307"],
+    "remark": "血管紧张素Ⅱ受体拮抗剂（ARB），用于轻中度高血压，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "厄贝沙坦片",
+    "specification": "150mg*7片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000314"],
+    "remark": "ARB 类降压药，用于原发性高血压，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "氯沙坦钾片",
+    "specification": "50mg*7片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000321"],
+    "remark": "ARB 类降压药，用于原发性高血压，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "替米沙坦片",
+    "specification": "40mg*7片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000328"],
+    "remark": "ARB 类降压药，用于原发性高血压，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "依那普利片",
+    "specification": "10mg*16片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000335"],
+    "remark": "血管紧张素转换酶抑制剂（ACEI），用于高血压、心力衰竭，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "卡托普利片",
+    "specification": "25mg*100片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000342"],
+    "remark": "ACEI 类降压药，用于高血压，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "贝那普利片",
+    "specification": "10mg*14片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000349"],
+    "remark": "ACEI 类降压药，用于高血压、充血性心力衰竭，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "培哚普利叔丁胺片",
+    "specification": "4mg*30片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000356"],
+    "remark": "ACEI 类长效降压药，每日一次，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "琥珀酸美托洛尔缓释片",
+    "specification": "47.5mg*7片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000363"],
+    "remark": "β受体阻滞剂，用于高血压、心绞痛、心律失常，整片吞服勿掰开，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "富马酸比索洛尔片",
+    "specification": "5mg*10片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000370"],
+    "remark": "β受体阻滞剂，用于高血压、心绞痛，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "氢氯噻嗪片",
+    "specification": "25mg*100片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000377"],
+    "remark": "噻嗪类利尿剂，用于高血压、水肿，注意监测电解质，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "吲达帕胺片",
+    "specification": "2.5mg*30片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000384"],
+    "remark": "利尿类降压药，用于原发性高血压，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "缬沙坦氨氯地平片",
+    "specification": "80mg/5mg*7片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000391"],
+    "remark": "ARB + 钙通道阻滞剂复方降压药，用于单药控制不佳的高血压，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "硝苯地平缓释片",
+    "specification": "20mg*30片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（降压）",
+    "barcodes": ["6900000000398"],
+    "remark": "钙通道阻滞剂，用于高血压、心绞痛，缓释片需整片吞服，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "盐酸西替利嗪片",
+    "specification": "10mg*12片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000405"],
+    "remark": "抗组胺药，用于过敏性鼻炎、荨麻疹等过敏症状。",
+    "image_url": ""
+  },
+  {
+    "name": "马来酸氯苯那敏片",
+    "specification": "4mg*100片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000412"],
+    "remark": "即扑尔敏，抗过敏，服后易困倦，勿驾驶及高空作业。",
+    "image_url": ""
+  },
+  {
+    "name": "铝碳酸镁咀嚼片",
+    "specification": "0.5g*20片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000419"],
+    "remark": "抗酸药，用于胃酸过多、胃部烧灼感，嚼服。",
+    "image_url": ""
+  },
+  {
+    "name": "多潘立酮片",
+    "specification": "10mg*30片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000426"],
+    "remark": "促胃动力药，用于消化不良、腹胀、恶心。",
+    "image_url": ""
+  },
+  {
+    "name": "双歧杆菌三联活菌胶囊",
+    "specification": "210mg*24粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000433"],
+    "remark": "益生菌，用于肠道菌群失调引起的腹泻、便秘，冷藏保存更佳。",
+    "image_url": ""
+  },
+  {
+    "name": "口服补液盐散(III)",
+    "specification": "5.125g*10袋",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000440"],
+    "remark": "补充水电解质，用于腹泻、呕吐引起的轻中度脱水，按说明冲服。",
+    "image_url": ""
+  },
+  {
+    "name": "右美沙芬愈创甘油醚糖浆",
+    "specification": "100ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "非处方药",
+    "barcodes": ["6900000000447"],
+    "remark": "镇咳祛痰，用于感冒引起的咳嗽、痰多。开封后建议 30 天内用完。",
+    "image_url": "",
+    "days_after_open": 30
+  },
+  {
+    "name": "复方甲氧那明胶囊",
+    "specification": "24粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药",
+    "barcodes": ["6900000000454"],
+    "remark": "止咳平喘，用于支气管哮喘、喘息性支气管炎，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "强力枇杷露",
+    "specification": "100ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "中成药",
+    "barcodes": ["6900000000461"],
+    "remark": "养阴敛肺、止咳祛痰，用于久咳劳嗽。开封后建议 30 天内用完。",
+    "image_url": "",
+    "days_after_open": 30
+  },
+  {
+    "name": "头孢克肟胶囊",
+    "specification": "100mg*6粒",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（抗生素）",
+    "barcodes": ["6900000000468"],
+    "remark": "头孢类抗生素，用于敏感菌感染，须遵医嘱足疗程使用。",
+    "image_url": ""
+  },
+  {
+    "name": "阿奇霉素片",
+    "specification": "0.25g*6片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（抗生素）",
+    "barcodes": ["6900000000475"],
+    "remark": "大环内酯类抗生素，用于呼吸道、皮肤软组织感染，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "左氧氟沙星片",
+    "specification": "0.5g*4片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（抗生素）",
+    "barcodes": ["6900000000482"],
+    "remark": "喹诺酮类抗生素，用于敏感菌感染，18 岁以下及孕妇禁用，遵医嘱。",
+    "image_url": ""
+  },
+  {
+    "name": "硝酸甘油片",
+    "specification": "0.5mg*100片",
+    "manufacturer": "通用制药（示例）",
+    "channel": "处方药（急救）",
+    "barcodes": ["6900000000489"],
+    "remark": "心绞痛急救，舌下含服，避光密封保存并定期更换。",
+    "image_url": ""
+  },
+  {
+    "name": "风油精",
+    "specification": "6ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "外用",
+    "barcodes": ["6900000000496"],
+    "remark": "清凉止痒，用于蚊虫叮咬、头痛头晕，外用勿入口、勿用于破损皮肤。",
+    "image_url": ""
+  },
+  {
+    "name": "红花油",
+    "specification": "25ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "外用",
+    "barcodes": ["6900000000503"],
+    "remark": "活血化瘀、消肿止痛，用于跌打损伤、蚊虫叮咬，外用。",
+    "image_url": ""
+  },
+  {
+    "name": "酒精消毒棉片",
+    "specification": "50片",
+    "manufacturer": "通用医疗（示例）",
+    "channel": "家庭常备",
+    "barcodes": ["6900000000510"],
+    "remark": "75% 酒精棉片，用于皮肤表面、伤口周围及物品表面消毒。",
+    "image_url": ""
+  },
+  {
+    "name": "炉甘石洗剂",
+    "specification": "100ml",
+    "manufacturer": "通用制药（示例）",
+    "channel": "外用",
+    "barcodes": ["6900000000517"],
+    "remark": "收敛止痒，用于荨麻疹、蚊虫叮咬、痱子。用前摇匀，开封后建议 30 天内用完。",
+    "image_url": "",
+    "days_after_open": 30
+  }
+]

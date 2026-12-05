@@ -503,7 +503,7 @@
         <label>自定义外部 API
           <input type="text" id="sDrugApi" placeholder="https://your-api.com/drug?code={code}" />
         </label>
-        <p class="field-hint">优先级：自定义 API → 内置离线库 → OpenFDA。支持 {code}、{name} 占位符。</p>
+        <p class="field-hint">优先级：药箱记录 → 内置条码库 → 自定义 API → 内置离线库 → OpenFDA。</p>
       </div>
 
       <div class="form-actions">
@@ -517,6 +517,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
+<script src="/static/vendor/zxing.min.js"></script>
 <script src="/static/vendor/html5-qrcode.min.js"></script>
 <script src="/static/js/scanner.js"></script>
 <script src="/static/js/app.js"></script>
