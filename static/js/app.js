@@ -698,7 +698,7 @@ function renderScanResult(result, code) {
 
   $("scanResult").classList.toggle("miss", !found);
   $("srBadgeIcon").setAttribute("href", found ? "#i-check" : "#i-info");
-  $("srTitle").textContent = found ? (result.name || "未命名药品") : "没查到这份药品";
+  $("srTitle").textContent = found ? (result.name || "未命名药品") : "扫到了，这盒药没收录";
   const sourceLabel = found ? SCAN_SOURCE_LABEL[result.source] || "" : "";
   $("srSub").textContent = found
     ? (sourceLabel ? `${code} · ${sourceLabel}` : code)

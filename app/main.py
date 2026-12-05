@@ -107,14 +107,31 @@ async def upload_image(file: UploadFile = File(...)):
     return {"url": f"/uploads/{fname}"}
 
 
+class _NoCacheStatic(StaticFiles):
+    """每次都回源校验（ETag 命中仍回 304），避免升级后浏览器继续跑旧版脚本。"""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+_INDEX_FILE = os.path.join(_STATIC_DIR, "index.html")
+
+
+def _index_response() -> FileResponse:
+    # 首页同样不缓存，否则新版本上线后仍按旧页面加载旧脚本
+    return FileResponse(_INDEX_FILE, headers={"Cache-Control": "no-cache"})
+
+
 # 静态资源
-app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
+app.mount("/static", _NoCacheStatic(directory=_STATIC_DIR), name="static")
 app.mount("/uploads", StaticFiles(directory=_UPLOAD_DIR), name="uploads")
 
 
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(_STATIC_DIR, "index.html"))
+    return _index_response()
 
 
 # 兜底：未匹配的前端路由返回首页（单页应用友好）
@@ -122,4 +139,4 @@ def index():
 def spa_fallback(full_path: str):
     if full_path.startswith("api/"):
         raise HTTPException(status_code=404, detail="Not Found")
-    return FileResponse(os.path.join(_STATIC_DIR, "index.html"))
+    return _index_response()

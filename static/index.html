@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>家庭药品管理</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2334C759'/%3E%3Cg transform='rotate(-45 32 32)'%3E%3Crect x='13' y='24' width='38' height='16' rx='8' fill='none' stroke='%23fff' stroke-width='4.5'/%3E%3Cpath d='M32 24v16' stroke='%23fff' stroke-width='4.5'/%3E%3C/g%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/style.css" />
+  <link rel="stylesheet" href="/static/css/style.css?v=1.7.1" />
 </head>
 <body>
 
@@ -261,7 +261,7 @@
       <h2>扫描药品码</h2>
       <button class="close-btn" data-close="scanModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
     </div>
-    <p class="scan-hint">扫药盒上的<b>条形码</b>（69 开头 13 位）能直接带出药名、规格、厂家；<b>追溯码</b>只记录单盒信息</p>
+    <p class="scan-hint"><b>条形码</b>带出药名、规格、厂家；<b>追溯码</b>只登记单盒。没收录的填一次药名，下次同码自动带出</p>
 
     <div class="scan-stage" id="scanStage">
       <div id="reader"></div>
@@ -526,7 +526,7 @@
 
 <script src="/static/vendor/zxing.min.js"></script>
 <script src="/static/vendor/html5-qrcode.min.js"></script>
-<script src="/static/js/scanner.js"></script>
-<script src="/static/js/app.js"></script>
+<script src="/static/js/scanner.js?v=1.7.1"></script>
+<script src="/static/js/app.js?v=1.7.1"></script>
 </body>
 </html>
