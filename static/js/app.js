@@ -41,6 +41,10 @@ const API = {
     const params = new URLSearchParams({ q, limit: String(limit) });
     return this.request(`/api/catalog/search?${params.toString()}`);
   },
+  suggest(q, limit = 6) {
+    const params = new URLSearchParams({ q, limit: String(limit) });
+    return this.request(`/api/medications/suggest?${params.toString()}`);
+  },
   commonCatalog(perGroup = 6) {
     return this.request(`/api/catalog/common?per_group=${perGroup}`);
   },
@@ -102,6 +106,7 @@ function openModal(id) { $(id).hidden = false; }
 function closeModal(id) {
   $(id).hidden = true;
   if (id === "scanModal") Scanner.stop();
+  if (id === "formModal") resetNameSuggest();
 }
 
 const STATUS_TEXT = { normal: "正常", expiring: "临期", expired: "已过期", finished: "已用完", unknown: "无有效期" };
@@ -535,6 +540,7 @@ function openForm(med) {
   $("fDaysAfterOpen").value = med && med.days_after_open ? med.days_after_open : "";
   $("fRemark").value = med ? med.remark : "";
   setImagePreview(med ? med.image_url : "");
+  resetNameSuggest();
   openModal("formModal");
 }
 
@@ -580,6 +586,169 @@ async function submitForm(e) {
   } finally {
     btn.disabled = false;
   }
+}
+
+// ---------- 药名历史候选 ----------
+const nameSuggest = { items: [], index: -1, timer: 0, lastAuto: "" };
+const AUTO_FIELDS = ["fSpec", "fManu", "fSource", "fBarcode", "fShelfLife", "fDaysAfterOpen", "fRemark"];
+const autoFilled = new Set();   // 上一次候选自动填的字段，换个药要能改写
+
+function hideNameSuggest() {
+  const list = $("nameSuggest");
+  list.hidden = true;
+  list.innerHTML = "";
+  nameSuggest.items = [];
+  nameSuggest.index = -1;
+}
+
+function resetNameSuggest() {
+  clearTimeout(nameSuggest.timer);
+  nameSuggest.lastAuto = "";
+  autoFilled.clear();
+  hideNameSuggest();
+}
+
+/** 把命中的字标出来，一眼看出为什么匹配上 */
+function markMatch(text, q) {
+  const raw = String(text || "");
+  const at = q ? raw.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (at < 0) return escapeHtml(raw);
+  return escapeHtml(raw.slice(0, at))
+    + "<b>" + escapeHtml(raw.slice(at, at + q.length)) + "</b>"
+    + escapeHtml(raw.slice(at + q.length));
+}
+
+function renderNameSuggest(items, q) {
+  $("nameSuggest").innerHTML = items.map((item, i) => {
+    const meta = [item.specification, item.manufacturer].filter(Boolean).join(" · ");
+    const count = item.same_drug_count > 1 ? `同款 ${item.same_drug_count} 盒` : "已有 1 条记录";
+    const sub = [meta, count].filter(Boolean).join(" · ");
+    return `<button type="button" class="suggest-item" data-idx="${i}">
+      <span class="suggest-name">${markMatch(item.name, q)}</span>
+      <span class="suggest-meta">${escapeHtml(sub)}</span>
+    </button>`;
+  }).join("");
+  $("nameSuggest").hidden = false;
+  nameSuggest.index = -1;
+}
+
+/** 沿用上次的药品属性；生产日期、有效期、追溯码、数量按这一盒来 */
+function applySuggestion(item) {
+  $("fName").value = item.name || $("fName").value.trim();
+  const values = {
+    fSpec: item.specification,
+    fManu: item.manufacturer,
+    fSource: item.source,
+    fBarcode: item.barcode,
+    fShelfLife: item.shelf_life_months,
+    fDaysAfterOpen: item.days_after_open,
+    fRemark: item.remark,
+  };
+  for (const id of AUTO_FIELDS) {
+    const next = values[id];
+    const has = next !== null && next !== undefined && String(next) !== "";
+    if (autoFilled.has(id)) {
+      // 上一次自动填的，换药时跟着改写或清空
+      $(id).value = has ? next : "";
+      if (has) autoFilled.add(id); else autoFilled.delete(id);
+      continue;
+    }
+    if (!has || $(id).value.trim()) continue;   // 手填过的不覆盖
+    $(id).value = next;
+    autoFilled.add(id);
+  }
+  const hasImage = !!item.image_url;
+  if (autoFilled.has("fImage")) {
+    $("fImage").value = hasImage ? item.image_url : "";
+    setImagePreview($("fImage").value);
+    if (!hasImage) autoFilled.delete("fImage");
+  } else if (hasImage && !$("fImage").value) {
+    $("fImage").value = item.image_url;
+    setImagePreview(item.image_url);
+    autoFilled.add("fImage");
+  }
+  // 生产日期已经填过时，改保质期要顺手重算有效期
+  syncExpiryFromShelfLife();
+  hideNameSuggest();
+
+  const parts = ["已沿用上次信息"];
+  if (item.same_drug_count > 1) parts.push(`同款 ${item.same_drug_count} 盒`);
+  parts.push("日期按这一盒填");
+  showToast(parts.join(" · "), "success");
+}
+
+async function queryNameSuggest(q) {
+  let items = [];
+  try {
+    items = await API.suggest(q, 6);
+  } catch (e) {
+    hideNameSuggest();
+    return;
+  }
+  // 打字比请求快，结果回来时输入已经变了就丢掉
+  if ($("fName").value.trim() !== q || $("medId").value) return;
+  if (!items.length) { hideNameSuggest(); return; }
+
+  nameSuggest.items = items;
+  const exact = items.find((i) => (i.name || "").trim() === q);
+  if (exact && nameSuggest.lastAuto !== q) {
+    nameSuggest.lastAuto = q;
+    applySuggestion(exact);
+    return;
+  }
+  renderNameSuggest(items, q);
+}
+
+function initNameSuggest() {
+  const input = $("fName");
+  const list = $("nameSuggest");
+
+  // 自己改过的字段就不再算「自动填的」，后面换药不许覆盖
+  ["fSpec", "fManu", "fSource", "fBarcode", "fShelfLife", "fDaysAfterOpen", "fRemark", "fImageFile"].forEach((id) => {
+    const el = $(id);
+    if (!el) return;
+    const clear = () => autoFilled.delete(id === "fImageFile" ? "fImage" : id);
+    el.addEventListener("input", clear);
+    el.addEventListener("change", clear);
+  });
+
+  input.addEventListener("input", () => {
+    clearTimeout(nameSuggest.timer);
+    if ($("medId").value) return hideNameSuggest();   // 编辑已有记录时不打扰
+    const q = input.value.trim();
+    if (!q) return hideNameSuggest();
+    nameSuggest.timer = setTimeout(() => queryNameSuggest(q), 160);
+  });
+
+  input.addEventListener("keydown", (e) => {
+    if (list.hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const step = e.key === "ArrowDown" ? 1 : -1;
+      const total = nameSuggest.items.length;
+      nameSuggest.index = (nameSuggest.index + step + total) % total;
+      [...list.children].forEach((el, i) => el.classList.toggle("active", i === nameSuggest.index));
+      return;
+    }
+    if (e.key === "Enter" && nameSuggest.index >= 0) {
+      e.preventDefault();
+      applySuggestion(nameSuggest.items[nameSuggest.index]);
+      return;
+    }
+    if (e.key === "Escape") hideNameSuggest();
+  });
+
+  list.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".suggest-item");
+    if (!btn) return;
+    e.preventDefault();   // 别让输入框先失焦，否则候选会先被收起来
+    applySuggestion(nameSuggest.items[Number(btn.dataset.idx)]);
+  });
+
+  input.addEventListener("blur", () => setTimeout(hideNameSuggest, 120));
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest(".field-suggest")) hideNameSuggest();
+  }, true);
 }
 
 // ---------- 扫描 ----------
@@ -1092,6 +1261,7 @@ function bindEvents() {
 
   // 药品图片上传（手机拍照，本地存储，不经第三方 API）
   initDateFields();
+  initNameSuggest();
   $("fProd").addEventListener("input", syncExpiryFromShelfLife);
   $("fShelfLife").addEventListener("input", syncExpiryFromShelfLife);
   $("fImageFile").addEventListener("change", async (e) => {

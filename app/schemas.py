@@ -74,6 +74,22 @@ class MedicationOut(BaseModel):
     same_drug_count: int = 1                       # 同款药品在药箱里的记录数（每盒一条）
 
 
+class MedicationSuggestion(BaseModel):
+    """手动录入时的历史药品候选：同类药沿用上次填过的信息。"""
+    name: str
+    specification: str = ""
+    manufacturer: str = ""
+    source: str = ""
+    barcode: str = ""
+    shelf_life_months: Optional[int] = None
+    days_after_open: Optional[int] = None
+    remark: str = ""
+    image_url: str = ""
+    same_drug_count: int = 1
+    last_expiry_date: Optional[date] = None
+    last_added_at: Optional[datetime] = None
+
+
 class LookupResult(BaseModel):
     """药品信息查询结果（用于扫码后回填表单）。"""
     found: bool = False

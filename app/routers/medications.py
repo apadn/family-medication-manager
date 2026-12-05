@@ -1,7 +1,7 @@
 """药品库存 CRUD、检索、排序、筛选与统计。"""
 import json
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import Medication
-from ..schemas import MedicationCreate, MedicationOut, MedicationUpdate
+from ..schemas import MedicationCreate, MedicationOut, MedicationSuggestion, MedicationUpdate
 from ..services import settings_store
 from ..services.expiry import (
     days_left,
@@ -135,6 +135,74 @@ def stats(db: Session = Depends(get_db)):
         counts[st] = counts.get(st, 0) + 1
         counts["total_quantity"] += med.quantity or 0
     return counts
+
+
+@router.get("/suggest", response_model=List[MedicationSuggestion])
+def suggest_medications(
+    q: str = Query(..., min_length=1, description="药名的任意片段，如首字"),
+    limit: int = Query(6, ge=1, le=20),
+    db: Session = Depends(get_db),
+):
+    """按药名找药箱里已有的同款药，手动录入时沿用上次填过的信息。
+
+    只回药品本身的属性。生产日期、有效期、追溯码每盒都不同，
+    不在这里给，免得把上一盒的日期套到这一盒上。
+    """
+    keyword = q.strip()
+    if not keyword:
+        return []
+    rows = db.query(Medication).filter(Medication.name.like(f"%{keyword}%")).all()
+    if not rows:
+        return []
+
+    groups: dict = {}
+    for med in rows:
+        groups.setdefault(_drug_key(med), []).append(med)
+
+    lower = keyword.lower()
+    ranked = []
+    for (name, spec), members in groups.items():
+        members.sort(key=lambda m: m.added_at or datetime.min, reverse=True)
+        head = members[0]
+
+        def first_text(attr: str) -> str:
+            for m in members:
+                value = getattr(m, attr, None)
+                if value:
+                    return value
+            return ""
+
+        def first_int(attr: str):
+            for m in members:
+                value = getattr(m, attr, None)
+                if value not in (None, 0):
+                    return value
+            return None
+
+        expiry = next((m.expiry_date for m in members if m.expiry_date), None)
+        ranked.append((
+            0 if name.lower().startswith(lower) else 1,
+            head.added_at or datetime.min,
+            MedicationSuggestion(
+                name=name,
+                specification=spec,
+                manufacturer=first_text("manufacturer"),
+                source=first_text("source"),
+                barcode=first_text("barcode"),
+                shelf_life_months=first_int("shelf_life_months"),
+                days_after_open=first_int("days_after_open"),
+                remark=first_text("remark"),
+                image_url=first_text("image_url"),
+                same_drug_count=len(members),
+                last_expiry_date=expiry,
+                last_added_at=head.added_at,
+            ),
+        ))
+
+    # 首字命中的排在包含命中的前面，同档按最近添加排序（两次稳定排序）
+    ranked.sort(key=lambda item: item[1], reverse=True)
+    ranked.sort(key=lambda item: item[0])
+    return [item[2] for item in ranked[:limit]]
 
 
 @router.get("/{med_id}", response_model=MedicationOut)

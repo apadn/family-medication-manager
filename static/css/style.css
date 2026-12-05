@@ -935,6 +935,46 @@ svg { width: 100%; height: 100%; display: block; }
   color: var(--label-3);
 }
 
+/* 药名历史候选 */
+.field-suggest { position: relative; }
+
+.suggest-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  max-height: 236px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18), 0 0 0 0.5px var(--separator);
+  -webkit-overflow-scrolling: touch;
+}
+.suggest-list[hidden] { display: none; }
+
+.suggest-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.suggest-item.active,
+.suggest-item:active { background: var(--fill); }
+
+.suggest-name { font-size: 15px; font-weight: 500; }
+.suggest-name b { font-weight: 700; color: var(--tint); }
+.suggest-meta { font-size: 12px; color: var(--label-2); }
+
 .img-uploader { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 
 .img-preview {
