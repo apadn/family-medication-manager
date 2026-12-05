@@ -42,6 +42,23 @@
     <rect x="3.6" y="5.8" width="16.8" height="14.6" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
     <path d="M3.6 10.3h16.8M8.3 3.7v3.6M15.7 3.7v3.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
   </symbol>
+  <symbol id="i-flash" viewBox="0 0 24 24">
+    <path d="M13.4 3.2 6.6 13.1h4.4l-.9 7.7 6.9-10h-4.4l.8-7.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24">
+    <path d="M5.2 9.4A7 7 0 0 1 18 7.6M18.8 14.6A7 7 0 0 1 6 16.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    <path d="M4.4 5.6v3.9h3.9M19.6 18.4v-3.9h-3.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24">
+    <rect x="3.4" y="5.2" width="17.2" height="13.6" rx="2.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <circle cx="8.8" cy="10.2" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path d="M4.4 16.6l4.5-4.2 3.2 2.9 2.9-2.4 4.6 3.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    <path d="M12 11v5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    <circle cx="12" cy="8.1" r="1.05" fill="currentColor"/>
+  </symbol>
   <symbol id="i-plus" viewBox="0 0 24 24">
     <path d="M12 5.4v13.2M5.4 12h13.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
   </symbol>
@@ -238,19 +255,46 @@
 
 <!-- ========== 扫码 ========== -->
 <div class="modal" id="scanModal" hidden>
-  <div class="modal-content sheet">
+  <div class="modal-content sheet scan-sheet">
     <div class="grabber"></div>
     <div class="modal-header">
       <h2>扫描药品码</h2>
       <button class="close-btn" data-close="scanModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
     </div>
-    <p class="scan-hint">将药品包装上的<b>追溯码</b>或<b>条形码</b>对准摄像头</p>
-    <div id="reader"></div>
+    <p class="scan-hint">把药盒上的<b>条形码</b>或<b>追溯码</b>放进取景框，识别后自动填表</p>
+
+    <div class="scan-stage">
+      <div id="reader"></div>
+      <div class="scan-frame" id="scanFrame" hidden>
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <span class="scan-line"></span>
+      </div>
+      <div class="scan-placeholder" id="scanPlaceholder">
+        <svg class="ph-icon"><use href="#i-scan"/></svg>
+        <p class="ph-text" id="scanPlaceholderText">正在启动摄像头…</p>
+      </div>
+    </div>
+
+    <div class="scan-tools">
+      <button type="button" class="btn small tonal" id="btnTorch" hidden><svg><use href="#i-flash"/></svg>手电筒</button>
+      <button type="button" class="btn small tonal" id="btnFlipCam" hidden><svg><use href="#i-flip"/></svg>切换</button>
+      <label class="btn small tonal file-btn">
+        <svg><use href="#i-photo"/></svg>拍照 / 选图
+        <input type="file" id="scanFileInput" accept="image/*" capture="environment" hidden />
+      </label>
+    </div>
+
+    <div class="scan-tip" id="scanTip" hidden>
+      <p class="tip-title" id="scanTipTitle"></p>
+      <p class="tip-text" id="scanTipText"></p>
+      <button type="button" class="btn small primary" id="btnSecureScan" hidden>用安全连接打开</button>
+    </div>
+
+    <p class="scan-status" id="scanStatus"></p>
     <div class="scan-manual">
-      <input type="text" id="manualCode" placeholder="识别困难？手动输入编码" />
+      <input type="text" id="manualCode" placeholder="识别困难？手动输入编码" autocomplete="off" />
       <button class="btn primary" id="btnQueryCode">查询</button>
     </div>
-    <p class="scan-status" id="scanStatus"></p>
   </div>
 </div>
 
@@ -453,7 +497,7 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="/static/vendor/html5-qrcode.min.js"></script>
 <script src="/static/js/scanner.js"></script>
 <script src="/static/js/app.js"></script>
 </body>

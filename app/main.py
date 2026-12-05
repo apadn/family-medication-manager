@@ -67,7 +67,20 @@ app.include_router(lookup.router)
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "family-medication-manager", "version": __version__}
+    https_enabled = os.getenv("HTTPS_ENABLED", "1").strip().lower() not in ("0", "false", "no", "off")
+    https_active = os.getenv("FMM_HTTPS_ACTIVE", "0") == "1"
+    try:
+        https_port = int(os.getenv("HTTPS_PORT", "8443"))
+    except ValueError:
+        https_port = 8443
+    return {
+        "status": "ok",
+        "service": "family-medication-manager",
+        "version": __version__,
+        # 浏览器只允许 https / localhost 调用摄像头，前端据此给出「换安全地址」入口
+        "https_enabled": bool(https_enabled and https_active),
+        "https_port": https_port,
+    }
 
 
 @app.post("/api/upload")

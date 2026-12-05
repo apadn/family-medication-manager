@@ -1,13 +1,58 @@
 """药品信息查询与设置、通知接口。"""
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..models import Medication
 from ..schemas import LookupResult, SettingsIn, SettingsOut
 from ..services import drug_lookup, notifier, settings_store
+from ..services.drug_lookup import normalize_code
 from ..services.scheduler import run_expiry_check
 
 router = APIRouter(prefix="/api", tags=["lookup"])
+
+
+def _from_inventory(db: Session, code: str) -> Optional[LookupResult]:
+    """药箱里扫过的码直接复用：省得同一个药第二次还要手填。
+
+    只回填不会变的字段（名称、规格、厂家、来源、开封天数），
+    有效期属于每一盒都不一样，交给扫到的 GS1 码或用户自己填。
+    """
+    parsed = normalize_code(code)
+    values = {v for v in (code.strip(), parsed["barcode"], parsed["trace"]) if v}
+    if not values:
+        return None
+
+    rows = (
+        db.query(Medication)
+        .filter(or_(Medication.barcode.in_(values), Medication.trace_code.in_(values)))
+        .all()
+    )
+    if not rows:
+        return None
+
+    med = rows[0]
+    result = LookupResult(
+        found=True,
+        source="inventory",
+        name=med.name,
+        specification=med.specification or "",
+        manufacturer=med.manufacturer or "",
+        source_channel=med.source or "",
+        image_url=med.image_url or "",
+        days_after_open=med.days_after_open,
+        inventory_count=len(rows),
+        message=f"药箱里已有 {len(rows)} 条记录，已按之前的信息填好",
+    )
+    result.barcode = parsed["barcode"]
+    result.trace_code = parsed["trace"]
+    result.code_type = "barcode" if parsed["barcode"] else ("trace" if parsed["trace"] else "")
+    result.expiry_date = parsed["expiry"]
+    result.batch_no = parsed["batch"]
+    return result
 
 
 @router.get("/lookup", response_model=LookupResult)
@@ -16,9 +61,15 @@ def lookup_drug(
     name: str = "",
     db: Session = Depends(get_db),
 ):
-    """按条码/追溯码或名称查询药品信息（外部 API -> 内置库）。"""
+    """按条码/追溯码或名称查询药品信息（药箱历史 -> 外部 API -> 内置库）。"""
     if not code and not name:
         raise HTTPException(status_code=400, detail="请提供 code 或 name")
+
+    if code:
+        inventory = _from_inventory(db, code)
+        if inventory:
+            return inventory
+
     settings = settings_store.load_settings(db)
     return drug_lookup.lookup(
         code=code,

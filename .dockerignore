@@ -8,3 +8,4 @@ data/
 *.md
 .vscode/
 .idea/
+.venv/

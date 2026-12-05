@@ -73,10 +73,12 @@ class MedicationOut(BaseModel):
 class LookupResult(BaseModel):
     """药品信息查询结果（用于扫码后回填表单）。"""
     found: bool = False
-    source: str = ""             # 数据来源：external / builtin / none
+    source: str = ""             # 数据来源：inventory / external / builtin / openfda / none
+    code_type: str = ""          # 扫到的码属于 barcode 还是 trace
     name: str = ""
     barcode: str = ""
     trace_code: str = ""
+    batch_no: str = ""           # 批号（GS1 码里带的话）
     specification: str = ""
     manufacturer: str = ""
     source_channel: str = ""     # 药品来源渠道
@@ -85,6 +87,7 @@ class LookupResult(BaseModel):
     image_url: str = ""
     remark: str = ""
     days_after_open: Optional[int] = None
+    inventory_count: int = 0     # 药箱里已有的记录条数
     message: str = ""
 
 

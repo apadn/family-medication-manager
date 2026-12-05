@@ -1,14 +1,19 @@
 """药品信息查询服务。
 
 查询优先级：
-1. 若设置了外部药品查询 API（drug_lookup_api），优先联网查询；
+1. 药箱历史（在 routers/lookup.py 里先查）：同一个码扫过一次，下次直接带出名称、规格、厂家。
+2. 若设置了外部药品查询 API（drug_lookup_api），优先联网查询；
    支持 GET，模板中的 {code} / {name} 会被替换。
-2. 回退到内置药品库（app/data/drugs_db.json），主要覆盖常见药品的名称检索与演示条码。
-3. 都没有命中则返回 found=False，由前端引导用户手动录入。
+3. 回退到内置药品库（app/data/drugs_db.json），覆盖常见药品的名称检索。
+4. 都没有命中则返回 found=False，由前端引导用户手动录入。
+
+扫到的原始串会先做归一化：GS1 码（DataMatrix/QR）能解析出 GTIN、有效期、批号，
+普通条形码与 20 位药品追溯码按长度区分，分别落到 barcode / trace_code 字段。
 """
 import json
 import os
-from datetime import date
+import re
+from datetime import date, datetime
 from typing import Optional
 
 import requests
@@ -17,6 +22,10 @@ from ..schemas import LookupResult
 
 _BUILTIN_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "drugs_db.json")
 _builtin_cache: Optional[list] = None
+
+# GS1 应用标识符：定长与变长
+_GS1_FIXED = {"01": 14, "02": 14, "11": 6, "13": 6, "15": 6, "17": 6, "20": 2}
+_GS1_VARIABLE = {"10", "21", "30", "37"}
 
 
 def _load_builtin() -> list:
@@ -38,12 +47,101 @@ def _parse_date(value) -> Optional[date]:
     text = str(value).strip().replace("/", "-").replace(".", "-")
     for fmt in ("%Y-%m-%d", "%Y-%m", "%Y%m%d"):
         try:
-            from datetime import datetime
             dt = datetime.strptime(text, fmt)
             return dt.date()
         except ValueError:
             continue
     return None
+
+
+def classify_code(code: str) -> str:
+    """区分条形码与追溯码。
+
+    - 8 / 12 / 13 / 14 位纯数字：EAN-8、UPC-A、EAN-13、GTIN-14，属于商品条形码；
+    - 20 位纯数字（以及更长）：药品追溯码 / 电子监管码；
+    - 含字母的串：按追溯码处理。
+    """
+    text = (code or "").strip()
+    if not text:
+        return ""
+    if text.isdigit():
+        if len(text) in (8, 12, 13, 14):
+            return "barcode"
+        return "trace" if len(text) >= 16 else "barcode"
+    return "trace"
+
+
+def parse_gs1(text: str) -> dict:
+    """解析 GS1 元素串，返回 {AI: 值}。
+
+    药盒上的 DataMatrix / 二维码常带 01(GTIN)、17(有效期)、10(批号)，
+    原始串形如 01069012345678901725123110ABC123，字段间可能夹着 GS(\\x1d)。
+    """
+    raw = (text or "").strip()
+    if raw.startswith("]") and len(raw) > 3:      # 去掉 ]d2 / ]Q3 / ]C1 这类符号标识
+        raw = raw[3:]
+    if len(raw) < 16 or not raw[:2].isdigit():
+        return {}
+
+    out = {}
+    i = 0
+    while i < len(raw):
+        if raw[i] == "\x1d":
+            i += 1
+            continue
+        ai = raw[i:i + 2]
+        if len(ai) < 2 or not ai.isdigit():
+            break
+        if ai in _GS1_FIXED:
+            length = _GS1_FIXED[ai]
+            value = raw[i + 2:i + 2 + length]
+            if len(value) < length:
+                break
+            out[ai] = value
+            i += 2 + length
+        elif ai in _GS1_VARIABLE:
+            end = raw.find("\x1d", i + 2)
+            if end == -1:
+                end = len(raw)
+            out[ai] = raw[i + 2:end]
+            i = end
+        else:
+            break
+
+    return out if out.get("01") else {}
+
+
+def _gs1_expiry(value: str) -> Optional[date]:
+    if not value or len(value) != 6 or not value.isdigit():
+        return None
+    year = int(value[:2])
+    try:
+        return date((2000 if year < 50 else 1900) + year, int(value[2:4]), int(value[4:6]))
+    except ValueError:
+        return None
+
+
+def normalize_code(code: str) -> dict:
+    """把扫到的原始串拆成条码 / 追溯码 / 有效期 / 批号。"""
+    raw = (code or "").strip()
+    parsed = {"barcode": "", "trace": "", "expiry": None, "batch": ""}
+    if not raw:
+        return parsed
+
+    gs1 = parse_gs1(raw)
+    if gs1:
+        gtin = gs1.get("01", "")
+        parsed["barcode"] = gtin.lstrip("0") or gtin
+        parsed["expiry"] = _gs1_expiry(gs1.get("17", ""))
+        parsed["batch"] = gs1.get("10", "")
+        return parsed
+
+    kind = classify_code(raw)
+    if kind == "barcode":
+        parsed["barcode"] = raw
+    else:
+        parsed["trace"] = raw
+    return parsed
 
 
 # 外部 API 返回字段的候选名，做宽松映射
@@ -97,8 +195,6 @@ def _from_external(api_template: str, code: str = "", name: str = "") -> Optiona
         found=True,
         source="external",
         name=name_val or name,
-        barcode=code if code.isdigit() else "",
-        trace_code=code if not code.isdigit() else "",
         specification=_pick(obj, "specification"),
         manufacturer=_pick(obj, "manufacturer"),
         source_channel=_pick(obj, "source_channel"),
@@ -133,13 +229,11 @@ def _from_builtin_by_name(name: str) -> Optional[dict]:
     return None
 
 
-def _builtin_to_result(drug: dict, code: str = "", name: str = "") -> LookupResult:
+def _builtin_to_result(drug: dict, name: str = "") -> LookupResult:
     return LookupResult(
         found=True,
         source="builtin",
         name=drug.get("name", name),
-        barcode=code if code.isdigit() else "",
-        trace_code=code if not code.isdigit() else "",
         specification=drug.get("specification", ""),
         manufacturer=drug.get("manufacturer", ""),
         source_channel=drug.get("channel", ""),
@@ -223,35 +317,45 @@ def lookup(
     """综合查询链：外部自定义 API -> 内置离线库 -> OpenFDA 免费公开库。"""
     code = (code or "").strip()
     name = (name or "").strip()
+    parsed = normalize_code(code)
+    barcode = parsed["barcode"]
+    trace = parsed["trace"]
+
+    result: Optional[LookupResult] = None
 
     # 1. 用户自定义外部 API（用户明确配置，优先级最高）
     if api_template:
-        ext = _from_external(api_template, code=code, name=name)
-        if ext:
-            return ext
+        result = _from_external(api_template, code=code, name=name)
 
     # 2. 内置离线库（本地、快、对常见药品/中文名命中率高）
-    if code:
-        drug = _from_builtin_by_code(code)
+    if result is None and (barcode or trace):
+        drug = _from_builtin_by_code(barcode or trace) or _from_builtin_by_code(code)
         if drug:
-            return _builtin_to_result(drug, code=code)
+            result = _builtin_to_result(drug)
 
-    if name:
+    if result is None and name:
         drug = _from_builtin_by_name(name)
         if drug:
-            return _builtin_to_result(drug, name=name)
+            result = _builtin_to_result(drug, name=name)
 
     # 3. OpenFDA 公益免费源（补充进口药/英文名）
-    if openfda_enabled and name:
-        of = _from_openfda(name)
-        if of:
-            return of
+    if result is None and openfda_enabled and name:
+        result = _from_openfda(name)
 
-    return LookupResult(
-        found=False,
-        source="none",
-        name=name,
-        barcode=code if code.isdigit() else "",
-        trace_code=code if code and not code.isdigit() else "",
-        message="未查询到该药品信息，可手动补充",
-    )
+    if result is None:
+        result = LookupResult(
+            found=False,
+            source="none",
+            name=name,
+            message="未查询到该药品信息，可手动补充",
+        )
+
+    # 统一用归一化后的码回填，避免把 20 位追溯码塞进条形码字段
+    result.barcode = barcode
+    result.trace_code = trace
+    result.code_type = "barcode" if barcode else ("trace" if trace else "")
+    if not result.batch_no:
+        result.batch_no = parsed["batch"]
+    if not result.expiry_date:
+        result.expiry_date = parsed["expiry"]
+    return result

@@ -51,6 +51,7 @@ const state = {
   order: "asc",
   keyword: "",
   user: null,
+  httpsPort: 0,
 };
 
 // ---------- 工具 ----------
@@ -163,6 +164,18 @@ const Auth = {
     $("sidebarName").textContent = username || "—";
     $("sidebarAvatar").textContent = (username || "?").slice(0, 1);
     refreshAll();
+    this.openScanIfRequested();
+  },
+
+  /** 从 https 安全地址带 ?scan=1 进来时，直接弹扫码 */
+  openScanIfRequested() {
+    let requested = false;
+    try {
+      requested = new URLSearchParams(location.search).get("scan") === "1";
+    } catch (e) { /* ignore */ }
+    if (!requested) return;
+    try { history.replaceState({}, "", location.pathname); } catch (e) { /* ignore */ }
+    setTimeout(() => openScan(), 320);
   },
 
   onUnauthorized() {
@@ -468,39 +481,132 @@ async function submitForm(e) {
 // ---------- 扫描 ----------
 let scanHandled = false;
 
+function setScanStage(placeholderText) {
+  $("scanPlaceholder").hidden = placeholderText === "";
+  if (placeholderText) $("scanPlaceholderText").textContent = placeholderText;
+  $("scanFrame").hidden = placeholderText !== "";
+}
+
+function showScanTip(title, text, actionLabel, onAction) {
+  $("scanTipTitle").textContent = title;
+  $("scanTipText").textContent = text;
+  const btn = $("btnSecureScan");
+  btn.hidden = !actionLabel;
+  btn.textContent = actionLabel || "";
+  btn.onclick = onAction || null;
+  $("scanTip").hidden = false;
+}
+
+function hideScanTip() {
+  $("scanTip").hidden = true;
+  $("btnSecureScan").onclick = null;
+}
+
+/** 把 server 端口换成 https，便于在局域网里启用摄像头 */
+function secureScanUrl() {
+  if (!state.httpsPort) return "";
+  const host = location.hostname;
+  return `https://${host}:${state.httpsPort}/?scan=1`;
+}
+
+function handleScanIssue(issue) {
+  setScanStage(issue.code === "insecure" ? "当前地址无法调用摄像头" : "摄像头未能打开");
+  $("btnTorch").hidden = true;
+  $("btnFlipCam").hidden = true;
+  $("scanStatus").textContent = "";
+  if (issue.code === "insecure" && secureScanUrl()) {
+    showScanTip(
+      "摄像头需要安全连接",
+      "浏览器只允许 https 或 localhost 打开摄像头。换成安全地址后登录状态不变，首次会提示证书不受信任，点「继续访问」即可。",
+      "用安全连接打开",
+      () => { location.href = secureScanUrl(); }
+    );
+    return;
+  }
+  showScanTip(issue.message, (issue.hint || "") + "。也可以点「拍照 / 选图」直接拍药盒，或手动输入编码。");
+}
+
 async function openScan() {
   scanHandled = false;
   $("manualCode").value = "";
   $("scanStatus").textContent = "";
+  $("btnTorch").hidden = true;
+  $("btnFlipCam").hidden = true;
+  hideScanTip();
+  setScanStage("正在启动摄像头…");
   openModal("scanModal");
-  const ok = await Scanner.start("reader", onScanResult, (err) => {
-    $("scanStatus").textContent = err;
+
+  const ok = await Scanner.start({
+    onResult: onScanResult,
+    onError: handleScanIssue,
+    onState: (s) => {
+      if (s === "running") {
+        setScanStage("");
+        $("scanFrame").hidden = false;
+        $("btnTorch").hidden = !Scanner.hasTorch();
+        $("btnFlipCam").hidden = false;
+        $("scanStatus").textContent = "对准条形码，识别到会自动查询";
+      }
+    },
   });
-  if (!ok) {
-    $("scanStatus").textContent = $("scanStatus").textContent || "摄像头不可用，可手动输入编码";
+  if (!ok && $("scanTip").hidden) {
+    handleScanIssue({ code: "unknown", message: "摄像头没能启动", hint: "可改用拍照 / 选图或手动输入" });
   }
+}
+
+/** 粗略区分条形码与追溯码（后端会再判一次，这里用于兜底回填） */
+function classifyCode(code) {
+  const digits = /^\d+$/.test(code);
+  if (digits && (code.length > 14 || code.length === 20)) return { barcode: "", trace: code };
+  if (digits) return { barcode: code, trace: "" };
+  return { barcode: "", trace: code };
 }
 
 async function onScanResult(code) {
   if (scanHandled) return;
   scanHandled = true;
-  $("scanStatus").textContent = "识别到：" + code + "，正在查询…";
+  $("scanStatus").textContent = "识别到 " + code + "，正在查询药品信息…";
+  let result = null;
   try {
-    const result = await API.lookup(code, "");
-    await Scanner.stop();
-    closeModal("scanModal");
-    if (result.found) {
-      showToast("已查询到药品信息", "success");
-      prefillAndOpen(result);
-    } else {
-      openForm(null);
-      $("fBarcode").value = /^\d+$/.test(code) ? code : "";
-      $("fTrace").value = /^\d+$/.test(code) ? "" : code;
-      showToast("未查询到信息，请手动补充", "error");
-    }
+    result = await API.lookup(code, "");
   } catch (err) {
-    scanHandled = false;
-    $("scanStatus").textContent = "查询失败：" + err.message;
+    result = null;
+  }
+  await Scanner.stop();
+  closeModal("scanModal");
+
+  if (result && result.source === "inventory") {
+    prefillAndOpen(result);
+    showToast(`药箱里已有 ${result.inventory_count} 条记录，已按最近一条填入`, "success");
+    return;
+  }
+  if (result && result.found) {
+    prefillAndOpen(result);
+    showToast(result.message || "已查到药品信息，核对后保存", "success");
+    return;
+  }
+
+  openForm(null);
+  applyCodeToForm(result || classifyCode(code));
+  showToast("没查到这份药品，补个名称保存后，下次扫同一个码会自动带出", "");
+}
+
+function applyCodeToForm(result) {
+  if (!result) return;
+  if (result.code_type === "trace") {
+    $("fTrace").value = result.trace_code || "";
+    $("fBarcode").value = result.barcode || "";
+  } else if (result.code_type === "barcode") {
+    $("fBarcode").value = result.barcode || "";
+    $("fTrace").value = result.trace_code || "";
+  } else {
+    $("fBarcode").value = result.barcode || "";
+    $("fTrace").value = result.trace_code || "";
+  }
+  if (result.expiry_date && !$("fExpiry").value) $("fExpiry").value = result.expiry_date;
+  if (result.production_date && !$("fProd").value) $("fProd").value = result.production_date;
+  if (result.batch_no) {
+    $("fRemark").value = ($("fRemark").value ? $("fRemark").value + " " : "") + "批号：" + result.batch_no;
   }
 }
 
@@ -510,8 +616,6 @@ function prefillAndOpen(result) {
   $("fSpec").value = result.specification || "";
   $("fManu").value = result.manufacturer || "";
   $("fSource").value = result.source_channel || "";
-  $("fBarcode").value = result.barcode || "";
-  $("fTrace").value = result.trace_code || "";
   $("fProd").value = result.production_date || "";
   $("fExpiry").value = result.expiry_date || "";
   $("fImage").value = result.image_url || "";
@@ -519,6 +623,7 @@ function prefillAndOpen(result) {
   $("fRemark").value = result.remark || "";
   $("fQty").value = 1;
   setImagePreview(result.image_url || "");
+  applyCodeToForm(result);
 }
 
 // ---------- 设置 ----------
@@ -724,6 +829,33 @@ function bindEvents() {
     if (e.key === "Enter") { e.preventDefault(); queryManualCode(); }
   });
 
+  // 手电筒 / 切换摄像头 / 拍照识图
+  $("btnTorch").addEventListener("click", async () => {
+    const r = await Scanner.toggleTorch();
+    if (!r.ok) {
+      $("btnTorch").hidden = true;
+      showToast("这个摄像头没有手电筒", "");
+      return;
+    }
+    $("btnTorch").classList.toggle("active", r.on);
+  });
+  $("btnFlipCam").addEventListener("click", async () => {
+    const ok = await Scanner.switchCamera();
+    if (!ok) showToast("没有其他可用的摄像头", "");
+  });
+  $("scanFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    $("scanStatus").textContent = "正在识别图片…";
+    const r = await Scanner.scanImage(file);
+    if (r.ok && r.message) {
+      onScanResult(String(r.message).trim());
+    } else {
+      $("scanStatus").textContent = r.message || "没识别出码，换个角度重拍一张";
+    }
+  });
+
   // 设置内测试通知 / 立即检查
   $("btnTestNotify").addEventListener("click", async () => {
     try {
@@ -756,6 +888,7 @@ async function loadVersion() {
       $("sidebarVersion").textContent = "v" + h.version;
       $("authVersion").textContent = "版本 v" + h.version;
     }
+    if (h && h.https_enabled && h.https_port) state.httpsPort = h.https_port;
   } catch (e) { /* 取不到就沿用 HTML 里的兜底值 */ }
 }
 
