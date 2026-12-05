@@ -29,6 +29,13 @@ _MAX_UPLOAD_BYTES = 8 * 1024 * 1024  # 8MB
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    # 启动时把 4.7 万条条码库读进内存，免得第一次扫码多等几百毫秒
+    try:
+        from .services import barcode_catalog
+
+        barcode_catalog.count()
+    except Exception:
+        pass
     start_scheduler()
     yield
     shutdown_scheduler()
