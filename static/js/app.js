@@ -37,8 +37,11 @@ const API = {
     if (name) params.set("name", name);
     return this.request(`/api/lookup?${params.toString()}`);
   },
-  getSettings() { return this.request("/api/settings"); },
-  saveSettings(data) { return this.request("/api/settings", { method: "PUT", body: JSON.stringify(data) }); },
+  searchCatalog(q, limit = 8) {
+    const params = new URLSearchParams({ q, limit: String(limit) });
+    return this.request(`/api/catalog/search?${params.toString()}`);
+  },
+  getSettings() { return this.request("/api/settings"); },  saveSettings(data) { return this.request("/api/settings", { method: "PUT", body: JSON.stringify(data) }); },
   testNotify() { return this.request("/api/notify/test", { method: "POST" }); },
   runCheck() { return this.request("/api/notify/run-check", { method: "POST" }); },
   health() { return this.request("/api/health"); },
@@ -674,20 +677,32 @@ const SCAN_SOURCE_LABEL = {
   openfda: "公开药品库",
 };
 
+/** 说明扫到的是什么码，避免「没查到」被当成「没扫到」 */
+function describeCode(result, code) {
+  const raw = String(code || "");
+  if (/^https?:\/\//i.test(raw) || /^www\./i.test(raw) || raw.includes("://")) return "网页二维码";
+  const type = (result && result.code_type) || (classifyCode(raw).trace ? "trace" : "barcode");
+  if (type === "trace") return "药品追溯码";
+  if (/^\d{8}$/.test(raw)) return "EAN-8 条码";
+  if (/^\d{12}$/.test(raw)) return "UPC 条码";
+  if (/^\d{13}$/.test(raw)) return "EAN-13 条码";
+  if (/^\d{14}$/.test(raw)) return "GTIN-14 条码";
+  return "条码";
+}
+
 /** 识别结果卡片，先让人看到识别到了什么，再决定是否填入 */
 function renderScanResult(result, code) {
   const found = !!(result && result.found);
   pendingScan = { result: result || null, code };
+  const codeLabel = describeCode(result, code);
 
   $("scanResult").classList.toggle("miss", !found);
   $("srBadgeIcon").setAttribute("href", found ? "#i-check" : "#i-info");
   $("srTitle").textContent = found ? (result.name || "未命名药品") : "没查到这份药品";
   const sourceLabel = found ? SCAN_SOURCE_LABEL[result.source] || "" : "";
-  if (found) {
-    $("srSub").textContent = sourceLabel ? `${code} · ${sourceLabel}` : code;
-  } else {
-    $("srSub").textContent = (result && result.message) || "可以手动补充信息";
-  }
+  $("srSub").textContent = found
+    ? (sourceLabel ? `${code} · ${sourceLabel}` : code)
+    : `识别到 ${code} · ${codeLabel}`;
 
   const rows = [];
   const push = (k, v) => {
@@ -700,8 +715,16 @@ function renderScanResult(result, code) {
     if (result.production_date) push("生产日期", result.production_date);
     if (result.batch_no) push("批号", result.batch_no);
     if (result.inventory_count > 1) push("药箱记录", result.inventory_count + " 条");
+  } else {
+    push("原因", (result && result.message) || "可以手动补充信息");
   }
   $("srRows").innerHTML = rows.join("");
+
+  // 码认识、库里没有：给一条按药名补录的路，填一次之后同码自动带出
+  $("srSearch").hidden = found;
+  $("srCandidates").innerHTML = "";
+  $("srSearchInput").value = "";
+  srCandidatesList = [];
 
   $("btnUseResult").textContent = found ? "填入并添加" : "手动补充";
   $("btnRescan").textContent = "重新扫描";
@@ -709,6 +732,46 @@ function renderScanResult(result, code) {
   document.querySelector(".scan-manual").hidden = true;
   $("scanStatus").hidden = true;
   $("scanResult").hidden = false;
+}
+
+let srCandidatesList = [];
+
+async function runDrugSearch() {
+  const q = $("srSearchInput").value.trim();
+  if (!q) return;
+  $("srCandidates").innerHTML = '<p class="sr-empty">搜索中…</p>';
+  try {
+    const items = await API.searchCatalog(q, 8);
+    srCandidatesList = Array.isArray(items) ? items : [];
+    if (!srCandidatesList.length) {
+      $("srCandidates").innerHTML = '<p class="sr-empty">没找到，换个更短的关键词试试</p>';
+      return;
+    }
+    $("srCandidates").innerHTML = srCandidatesList.map((c, i) => `
+      <button type="button" class="sr-candidate" data-idx="${i}">
+        <span class="src-name">${escapeHtml(c.name || "")}</span>
+        <span class="src-meta">${escapeHtml([c.spec, c.manufacturer].filter(Boolean).join(" · "))}</span>
+      </button>`).join("");
+  } catch (e) {
+    $("srCandidates").innerHTML = `<p class="sr-empty">搜索失败：${escapeHtml(e.message)}</p>`;
+  }
+}
+
+/** 从候选里选一条：药名等信息按选中的填，编码仍用刚扫到的那个 */
+function useCandidate(c) {
+  const scanned = pendingScan ? String(pendingScan.code || "") : "";
+  const parsed = classifyCode(scanned);
+  closeModal("scanModal");
+  prefillAndOpen({
+    name: c.name || "",
+    specification: c.spec || "",
+    manufacturer: c.manufacturer || "",
+    remark: c.approval ? "批准文号 " + c.approval : "",
+    barcode: parsed.barcode || c.barcode || "",
+    trace_code: parsed.trace || "",
+    expiry_date: (pendingScan && pendingScan.result && pendingScan.result.expiry_date) || "",
+  });
+  showToast("已按名称填入，保存后这个码下次会自动带出", "success");
 }
 
 /** 把识别结果落到表单：查到就整条预填，没查到就只把编码填进去 */
@@ -1024,6 +1087,17 @@ function bindEvents() {
   $("btnRescan").addEventListener("click", async () => {
     hideScanResult();
     await openScan();
+  });
+  // 没查到时的按名称补录
+  $("btnSearchDrug").addEventListener("click", runDrugSearch);
+  $("srSearchInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runDrugSearch(); }
+  });
+  $("srCandidates").addEventListener("click", (e) => {
+    const btn = e.target.closest(".sr-candidate");
+    if (!btn) return;
+    const item = srCandidatesList[Number(btn.dataset.idx)];
+    if (item) useCandidate(item);
   });
 
   // 设置内测试通知 / 立即检查

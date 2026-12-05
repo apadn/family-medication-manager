@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..models import Medication
 from ..schemas import LookupResult, SettingsIn, SettingsOut
-from ..services import drug_lookup, notifier, settings_store
+from ..services import barcode_catalog, drug_lookup, notifier, settings_store
 from ..services.drug_lookup import normalize_code
 from ..services.scheduler import run_expiry_check
 
@@ -77,6 +77,15 @@ def lookup_drug(
         api_template=settings.drug_lookup_api,
         openfda_enabled=settings.openfda_enabled,
     )
+
+
+@router.get("/catalog/search")
+def search_catalog(q: str = "", limit: int = 8):
+    """按药名在内置条码库里找候选，用于扫到陌生码时手动认药。"""
+    keyword = (q or "").strip()
+    if not keyword:
+        return []
+    return barcode_catalog.search(keyword, limit=min(max(limit, 1), 20))
 
 
 @router.get("/settings", response_model=SettingsOut)

@@ -343,6 +343,25 @@ def _from_openfda(name: str) -> Optional[LookupResult]:
     )
 
 
+def _miss_reason(parsed: dict, raw: str) -> str:
+    """没查到时，把“为什么查不到”说清楚，用户才知道下一步做什么。"""
+    from . import barcode_catalog
+
+    text = (raw or "").strip()
+    if "://" in text or text.lower().startswith("www."):
+        return "扫到的是网页二维码，不是药品条码，改扫包装上的条形码"
+    if parsed.get("trace"):
+        return (
+            "扫到的是药品追溯码：它只标识这一盒，不含药名。"
+            "改扫包装上的条形码（69 开头 13 位）就能带出信息；"
+            "也可以按名称查一下，填过一次后同码自动带出"
+        )
+    total = barcode_catalog.count()
+    if not total:
+        return "内置条码库没有加载，镜像可能不完整；可以按名称查一下先填上"
+    return f"内置条码库 {total:,} 条里没有这个码，可以按名称查一下"
+
+
 def lookup(
     code: str = "",
     name: str = "",
@@ -386,7 +405,7 @@ def lookup(
             found=False,
             source="none",
             name=name,
-            message="这个条码没有公开的药品数据，填一次名称即可，之后同码会自动带出",
+            message=_miss_reason(parsed, code),
         )
 
     # 统一用归一化后的码回填，避免把 20 位追溯码塞进条形码字段

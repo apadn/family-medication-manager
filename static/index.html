@@ -261,7 +261,7 @@
       <h2>扫描药品码</h2>
       <button class="close-btn" data-close="scanModal" aria-label="关闭"><svg><use href="#i-x"/></svg></button>
     </div>
-    <p class="scan-hint">把药盒上的<b>条形码</b>或<b>追溯码</b>放进取景框，识别到会直接带出药品信息</p>
+    <p class="scan-hint">扫药盒上的<b>条形码</b>（69 开头 13 位）能直接带出药名、规格、厂家；<b>追溯码</b>只记录单盒信息</p>
 
     <div class="scan-stage" id="scanStage">
       <div id="reader"></div>
@@ -301,6 +301,13 @@
       <div class="sr-actions">
         <button type="button" class="btn primary" id="btnUseResult">填入并添加</button>
         <button type="button" class="btn tonal" id="btnRescan">重新扫描</button>
+      </div>
+      <div class="sr-search" id="srSearch" hidden>
+        <div class="sr-search-row">
+          <input type="text" id="srSearchInput" placeholder="按药名找，如 布洛芬缓释胶囊" autocomplete="off" />
+          <button type="button" class="btn small tonal" id="btnSearchDrug">搜索</button>
+        </div>
+        <div class="sr-candidates" id="srCandidates"></div>
       </div>
     </div>
 

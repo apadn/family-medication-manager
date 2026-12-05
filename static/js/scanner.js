@@ -37,6 +37,8 @@ const Scanner = (() => {
     "CODE_128", "CODE_39", "CODE_93", "ITF", "CODABAR",
     "QR_CODE", "DATA_MATRIX", "PDF_417",
   ];
+  // 只认商品条码的那一趟：药盒上条形码与 20 位追溯码并排时，优先取前者
+  const BARCODE_FORMATS = ["EAN_13", "EAN_8", "UPC_A", "UPC_E", "ITF"];
 
   function libReady() {
     return typeof ZXing !== "undefined";
@@ -92,31 +94,38 @@ const Scanner = (() => {
     return true;
   }
 
-  function ensureReader() {
-    if (state.reader) return state.reader;
+  function ensureReader(kind) {
+    const key = kind === "barcode" ? "readerBarcode" : "reader";
+    if (state[key]) return state[key];
     if (!libReady()) return null;
     const reader = new ZXing.MultiFormatReader();
     const hints = new Map();
-    const formats = FORMATS.map((name) => ZXing.BarcodeFormat[name]).filter((v) => v !== undefined);
+    const names = kind === "barcode" ? BARCODE_FORMATS : FORMATS;
+    const formats = names.map((name) => ZXing.BarcodeFormat[name]).filter((v) => v !== undefined);
     if (formats.length) hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, formats);
     reader.setHints(hints);
-    state.reader = reader;
+    state[key] = reader;
     return reader;
   }
 
   /** 直接从 canvas 解一帧。解不出是常态，返回空串而不是抛错。 */
-  function decodeCanvas(canvas) {
-    const reader = ensureReader();
-    if (!reader || !canvas.width || !canvas.height) return "";
+  function decodeCanvas(canvas, reader) {
+    const active = reader || ensureReader();
+    if (!active || !canvas.width || !canvas.height) return "";
     try {
       const source = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
       const bitmap = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(source));
-      const found = reader.decode(bitmap);
+      const found = active.decode(bitmap);
       const text = found && found.getText ? found.getText() : "";
       return String(text || "").trim();
     } catch (e) {
       return "";
     }
+  }
+
+  /** 20 位电子监管码/追溯码：这类码只标识单盒，查不到药名。 */
+  function isTraceLike(code) {
+    return /^\d{16,}$/.test(code || "");
   }
 
   /** 把视频的一块区域画到复用的 canvas 上，宽度上限避免大图拖慢解码。 */
@@ -161,11 +170,22 @@ const Scanner = (() => {
   function scanOnce() {
     const started = performance.now();
     let code = "";
+    let full = null;
     const region = grabRegion();
     if (region) code = decodeCanvas(region);
     if (!code && state.stats.frames % 2 === 0) {
-      const full = grabFull();
+      full = grabFull();
       if (full) code = decodeCanvas(full);
+    }
+    // 药盒上条形码和 20 位追溯码常常并排，解到追溯码时再找一次商品条码：
+    // 只有商品条码带得出药名。
+    if (code && isTraceLike(code)) {
+      let bar = region ? decodeCanvas(region, ensureReader("barcode")) : "";
+      if (!bar) {
+        if (!full) full = grabFull();
+        bar = full ? decodeCanvas(full, ensureReader("barcode")) : "";
+      }
+      if (bar && /^\d{8,14}$/.test(bar)) code = bar;
     }
     const cost = performance.now() - started;
     state.stats.frames += 1;

@@ -72,5 +72,54 @@ def lookup(code: str) -> Optional[dict]:
     return None
 
 
+def search(keyword: str, limit: int = 8) -> list:
+    """按药名模糊搜索，给「扫到了但库里没这个码」的场景兜底。
+
+    以短名优先（“布洛芬缓释胶囊”比“布洛芬缓释胶囊(XX牌)”更像用户要的），
+    同名同规格只留一条，避免一屏全是不同批号的重复项。
+    """
+    text = (keyword or "").strip()
+    if not text:
+        return []
+    index = _load()
+    if not index:
+        return []
+
+    needle = text.lower()
+    hits = []
+    for code, row in index.items():
+        name = (row.get("name") or "").strip()
+        if not name:
+            continue
+        low = name.lower()
+        if needle in low:
+            hits.append((0 if low.startswith(needle) else 1, len(name), code, row))
+            if len(hits) > 4000:      # 关键词太宽泛时先收住，排序后再截断
+                break
+
+    hits.sort(key=lambda item: (item[0], item[1]))
+    out = []
+    seen = set()
+    for _, _, code, row in hits:
+        name = (row.get("name") or "").strip()
+        spec = (row.get("spec") or "").strip()
+        key = (name, spec)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(
+            {
+                "barcode": code,
+                "name": name,
+                "spec": spec,
+                "manufacturer": (row.get("manufacturer") or "").strip(),
+                "approval": (row.get("approval") or "").strip(),
+            }
+        )
+        if len(out) >= max(1, limit):
+            break
+    return out
+
+
 def count() -> int:
     return len(_load())
