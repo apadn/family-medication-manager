@@ -536,6 +536,14 @@ async function openScan() {
   setScanStage("正在启动摄像头…");
   openModal("scanModal");
 
+  // 首屏可能还没拿到端口信息，这里补一次，免得「换安全地址」按钮漏掉
+  if (!state.httpsPort) {
+    try {
+      const h = await API.health();
+      if (h && h.https_enabled && h.https_port) state.httpsPort = h.https_port;
+    } catch (e) { /* ignore */ }
+  }
+
   const ok = await Scanner.start({
     onResult: onScanResult,
     onError: handleScanIssue,
