@@ -1,5 +1,6 @@
 """药品库存 CRUD、检索、排序、筛选与统计。"""
 import json
+from collections import Counter
 from datetime import date, timedelta
 from typing import List, Optional
 
@@ -39,8 +40,23 @@ def _fill_expiry(data: dict, production=None, months=None, expiry=None, derive_m
     return data
 
 
-def _to_out(med: Medication, threshold: int) -> MedicationOut:
+def _drug_key(med: Medication) -> tuple:
+    """同款判定：名称 + 规格。同一种药的不同盒规格一致，条码可能缺。"""
+    return ((med.name or "").strip(), (med.specification or "").strip())
+
+
+def _same_drug_count(db: Session, med: Medication) -> int:
+    """同款药品一共有几条记录（每一盒一条，追溯码各不相同）。"""
+    return (
+        db.query(Medication)
+        .filter(Medication.name == med.name, Medication.specification == med.specification)
+        .count()
+    )
+
+
+def _to_out(med: Medication, threshold: int, same_count: int = 1) -> MedicationOut:
     out = MedicationOut.model_validate(med)
+    out.same_drug_count = same_count
     eff = effective_expiry(med.expiry_date, med.opened_date, med.days_after_open, med.open_state)
     dl = days_left(eff)
     out.effective_expiry_date = eff
@@ -94,9 +110,13 @@ def list_medications(
     else:
         query = query.order_by(desc(col) if order == "desc" else asc(col))
 
+    meds = query.all()
+    # 同款计数基于全部记录，不受搜索与状态筛选影响
+    all_rows = meds if not q else db.query(Medication).all()
+    same_counts = Counter(_drug_key(m) for m in all_rows)
     result = []
-    for med in query.all():
-        out = _to_out(med, threshold)
+    for med in meds:
+        out = _to_out(med, threshold, same_counts[_drug_key(med)])
         if status and status != "all" and out.status != status:
             continue
         result.append(out)
@@ -123,7 +143,7 @@ def get_medication(med_id: int, db: Session = Depends(get_db)):
     if not med:
         raise HTTPException(status_code=404, detail="药品不存在")
     threshold = settings_store.load_settings(db).expiring_threshold_days
-    return _to_out(med, threshold)
+    return _to_out(med, threshold, _same_drug_count(db, med))
 
 
 @router.post("", response_model=MedicationOut, status_code=201)
@@ -136,7 +156,7 @@ def create_medication(payload: MedicationCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(med)
     threshold = settings_store.load_settings(db).expiring_threshold_days
-    return _to_out(med, threshold)
+    return _to_out(med, threshold, _same_drug_count(db, med))
 
 
 @router.put("/{med_id}", response_model=MedicationOut)
@@ -155,7 +175,7 @@ def update_medication(med_id: int, payload: MedicationUpdate, db: Session = Depe
     db.commit()
     db.refresh(med)
     threshold = settings_store.load_settings(db).expiring_threshold_days
-    return _to_out(med, threshold)
+    return _to_out(med, threshold, _same_drug_count(db, med))
 
 
 @router.delete("/{med_id}", status_code=204)
@@ -179,7 +199,7 @@ def consume_one(med_id: int, db: Session = Depends(get_db)):
         db.commit()
         db.refresh(med)
     threshold = settings_store.load_settings(db).expiring_threshold_days
-    return _to_out(med, threshold)
+    return _to_out(med, threshold, _same_drug_count(db, med))
 
 
 @router.post("/{med_id}/open", response_model=MedicationOut)
@@ -196,7 +216,7 @@ def mark_opened(med_id: int, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(med)
     threshold = settings_store.load_settings(db).expiring_threshold_days
-    return _to_out(med, threshold)
+    return _to_out(med, threshold, _same_drug_count(db, med))
 
 
 @router.post("/{med_id}/finish", response_model=MedicationOut)
@@ -209,7 +229,7 @@ def mark_finished(med_id: int, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(med)
     threshold = settings_store.load_settings(db).expiring_threshold_days
-    return _to_out(med, threshold)
+    return _to_out(med, threshold, _same_drug_count(db, med))
 
 
 @router.post("/{med_id}/unopened", response_model=MedicationOut)
@@ -224,4 +244,4 @@ def mark_unopened(med_id: int, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(med)
     threshold = settings_store.load_settings(db).expiring_threshold_days
-    return _to_out(med, threshold)
+    return _to_out(med, threshold, _same_drug_count(db, med))

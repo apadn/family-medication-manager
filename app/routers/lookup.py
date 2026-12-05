@@ -15,11 +15,21 @@ from ..services.scheduler import run_expiry_check
 router = APIRouter(prefix="/api", tags=["lookup"])
 
 
+def _same_drug_count(db: Session, med: Medication) -> int:
+    """同款药品在药箱里的记录数（名称 + 规格相同，每一盒一条）。"""
+    return (
+        db.query(Medication)
+        .filter(Medication.name == med.name, Medication.specification == med.specification)
+        .count()
+    )
+
+
 def _from_inventory(db: Session, code: str) -> Optional[LookupResult]:
     """药箱里扫过的码直接复用：省得同一个药第二次还要手填。
 
     只回填不会变的字段（名称、规格、厂家、来源、开封天数），
     有效期属于每一盒都不一样，交给扫到的 GS1 码或用户自己填。
+    追溯码是单盒唯一的：命中说明这一盒已经登记过，不能再添一盒。
     """
     parsed = normalize_code(code)
     values = {v for v in (code.strip(), parsed["barcode"], parsed["trace"]) if v}
@@ -29,12 +39,16 @@ def _from_inventory(db: Session, code: str) -> Optional[LookupResult]:
     rows = (
         db.query(Medication)
         .filter(or_(Medication.barcode.in_(values), Medication.trace_code.in_(values)))
+        .order_by(Medication.added_at.desc())
         .all()
     )
     if not rows:
         return None
 
-    med = rows[0]
+    exact = next((r for r in rows if (r.trace_code or "").strip() and r.trace_code in values), None)
+    med = exact or rows[0]
+    same = _same_drug_count(db, med)
+
     result = LookupResult(
         found=True,
         source="inventory",
@@ -45,8 +59,15 @@ def _from_inventory(db: Session, code: str) -> Optional[LookupResult]:
         image_url=med.image_url or "",
         days_after_open=med.days_after_open,
         inventory_count=len(rows),
-        message=f"药箱里已有 {len(rows)} 条记录，已按之前的信息填好",
+        same_drug_count=same,
     )
+    if exact:
+        when = exact.added_at.strftime("%Y-%m-%d") if exact.added_at else ""
+        result.already_saved = True
+        result.saved_id = exact.id
+        result.message = f"这盒 {when} 已入库" if when else "这盒已经在药箱里"
+    else:
+        result.message = f"同款已有 {same} 盒，这是新的一盒"
     result.barcode = parsed["barcode"]
     result.trace_code = parsed["trace"]
     result.code_type = "barcode" if parsed["barcode"] else ("trace" if parsed["trace"] else "")

@@ -71,6 +71,7 @@ class MedicationOut(BaseModel):
     status: str = "unknown"      # normal / expiring / expired / finished / unknown
     effective_expiry_date: Optional[date] = None   # 实际过期日（考虑开封后）
     open_remaining_days: Optional[int] = None      # 开封后剩余天数
+    same_drug_count: int = 1                       # 同款药品在药箱里的记录数（每盒一条）
 
 
 class LookupResult(BaseModel):
@@ -91,6 +92,9 @@ class LookupResult(BaseModel):
     remark: str = ""
     days_after_open: Optional[int] = None
     inventory_count: int = 0     # 药箱里已有的记录条数
+    same_drug_count: int = 0     # 同款药品的记录数（含每一盒）
+    already_saved: bool = False  # 扫到的追溯码已经在药箱里
+    saved_id: Optional[int] = None
     message: str = ""
 
 

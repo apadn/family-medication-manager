@@ -68,6 +68,28 @@ function escapeHtml(s) {
   }[c]));
 }
 function icon(name) { return `<svg><use href="#i-${name}"/></svg>`; }
+
+/** 复制编码：局域网 http 下没有 clipboard API，回退到临时 textarea */
+async function copyCode(code) {
+  if (!code) return;
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(code);
+    } else {
+      const ta = document.createElement("textarea");
+      ta.value = code;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+    }
+    showToast("已复制 " + code, "success");
+  } catch (e) {
+    showToast("复制失败，长按编码手动复制", "error");
+  }
+}
 function showToast(msg, type = "") {
   const el = $("toast");
   el.textContent = msg;
@@ -238,6 +260,16 @@ function setImagePreview(url) {
   }
 }
 
+function medCodesHtml(m) {
+  const items = [];
+  if (m.barcode) items.push(["条码", m.barcode]);
+  if (m.trace_code) items.push(["追溯码", m.trace_code]);
+  if (!items.length) return "";
+  return `<div class="med-codes">${items
+    .map(([label, code]) => `<span class="med-code" data-code="${escapeHtml(code)}" title="点一下复制"><em>${label}</em><b>${escapeHtml(code)}</b></span>`)
+    .join("")}</div>`;
+}
+
 function shelfBarHtml(m) {
   if (!m.production_date || !m.expiry_date) return "";
   const start = dateStamp(m.production_date);
@@ -315,9 +347,11 @@ function renderList() {
             <span class="expiry-tag ${expClass}">${exp}</span>
             ${openInfo}
             ${expiryLine}
+            ${m.same_drug_count > 1 ? `<span class="same-drug">同款 ${m.same_drug_count} 盒</span>` : ""}
             ${m.manufacturer ? `<span>厂家 <b>${escapeHtml(m.manufacturer)}</b></span>` : ""}
             ${m.source ? `<span>来源 <b>${escapeHtml(m.source)}</b></span>` : ""}
           </div>
+          ${medCodesHtml(m)}
           ${m.remark ? `<div class="med-remark">${escapeHtml(m.remark)}</div>` : ""}
         </div>
       </div>
@@ -762,18 +796,25 @@ function describeCode(result, code) {
 /** 识别结果卡片，先让人看到识别到了什么，再决定是否填入 */
 function renderScanResult(result, code) {
   const found = !!(result && result.found);
+  const already = found && !!result.already_saved;
   pendingScan = { result: result || null, code };
   const codeLabel = describeCode(result, code);
 
   $("scanResult").classList.toggle("miss", !found);
   $("srBadgeIcon").setAttribute("href", found ? "#i-check" : "#i-info");
-  $("srTitle").textContent = found ? (result.name || "未命名药品") : "扫到了，这盒药没收录";
+  $("srTitle").textContent = already
+    ? "这盒已经在药箱里"
+    : found
+      ? (result.name || "未命名药品")
+      : "扫到了，这盒药没收录";
   const sourceLabel = found ? SCAN_SOURCE_LABEL[result.source] || "" : "";
   // GS1 / 合并码的原始串很长，查到后只显示归一化后的商品条码
   const shownCode = found ? (result.barcode || code) : code;
-  $("srSub").textContent = found
-    ? (sourceLabel ? `${shownCode} · ${sourceLabel}` : shownCode)
-    : `识别到 ${code} · ${codeLabel}`;
+  $("srSub").textContent = already
+    ? `${result.name || ""} · ${result.message || "已入库"}`
+    : found
+      ? (sourceLabel ? `${shownCode} · ${sourceLabel}` : shownCode)
+      : `识别到 ${code} · ${codeLabel}`;
 
   const rows = [];
   const push = (k, v) => {
@@ -785,7 +826,7 @@ function renderScanResult(result, code) {
     if (result.expiry_date) push("有效期至", result.expiry_date);
     if (result.production_date) push("生产日期", result.production_date);
     if (result.batch_no) push("批号", result.batch_no);
-    if (result.inventory_count > 1) push("药箱记录", result.inventory_count + " 条");
+    if (result.same_drug_count > 1) push("同款", result.same_drug_count + " 盒");
   } else {
     push("原因", (result && result.message) || "可以手动补充信息");
     // 追溯码 / GS1 码即使查不到药名，也常常带着批号和有效期
@@ -806,7 +847,7 @@ function renderScanResult(result, code) {
     renderCommonChips();
   }
 
-  $("btnUseResult").textContent = found ? "填入并添加" : "手动补充";
+  $("btnUseResult").textContent = already ? "查看这一盒" : found ? "填入并添加" : "手动补充";
   $("btnRescan").textContent = "重新扫描";
   // 出结果后手输区让位，避免内容超出一屏
   document.querySelector(".scan-manual").hidden = true;
@@ -906,18 +947,42 @@ function useCandidate(c) {
   showToast("已按名称填入，保存后这个码下次会自动带出", "success");
 }
 
+/** 扫到的追溯码已入库：直接定位到那张卡片 */
+async function focusSavedCard(id) {
+  let el = document.querySelector(`.med-card[data-id="${id}"]`);
+  if (!el) {
+    // 当前筛选或搜索把它挡住了，放开条件重载一次
+    state.keyword = "";
+    state.statusFilter = "all";
+    if ($("searchInput")) $("searchInput").value = "";
+    if ($("searchInputMac")) $("searchInputMac").value = "";
+    document.querySelectorAll("#statusFilter .seg").forEach((b) => b.classList.toggle("active", b.dataset.status === "all"));
+    document.querySelectorAll("#sidebarNav .nav-item").forEach((b) => b.classList.toggle("active", b.dataset.status === "all"));
+    if ($("macTitle")) $("macTitle").textContent = "全部药品";
+    await loadList();
+    el = document.querySelector(`.med-card[data-id="${id}"]`);
+  }
+  if (!el) {
+    showToast("这盒已在药箱里", "success");
+    return;
+  }
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 1800);
+}
+
 /** 把识别结果落到表单：查到就整条预填，没查到就只把编码填进去 */
 function applyPendingScan() {
   const pending = pendingScan;
   if (!pending) return;
   closeModal("scanModal");
+  if (pending.result && pending.result.already_saved && pending.result.saved_id) {
+    focusSavedCard(pending.result.saved_id);
+    return;
+  }
   if (pending.result && pending.result.found) {
     prefillAndOpen(pending.result);
-    if (pending.result.source === "inventory") {
-      showToast(`药箱里已有 ${pending.result.inventory_count} 条记录，已按最近一条填入`, "success");
-    } else {
-      showToast(pending.result.message || "已查到药品信息，核对后保存", "success");
-    }
+    showToast(pending.result.message || "已查到药品信息，核对后保存", "success");
     return;
   }
   openForm(null);
@@ -1109,6 +1174,11 @@ function bindEvents() {
 
   // 列表操作（事件委托）
   $("medList").addEventListener("click", async (e) => {
+    const codeEl = e.target.closest(".med-code");
+    if (codeEl) {
+      await copyCode(codeEl.dataset.code);
+      return;
+    }
     const btn = e.target.closest("button[data-action]");
     if (!btn) return;
     const card = e.target.closest(".med-card");
