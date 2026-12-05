@@ -238,6 +238,28 @@ function setImagePreview(url) {
   }
 }
 
+function shelfBarHtml(m) {
+  if (!m.production_date || !m.expiry_date) return "";
+  const start = dateStamp(m.production_date);
+  const end = dateStamp(m.expiry_date);
+  const totalDays = Math.round((end - start) / 86400000);
+  if (totalDays <= 0) return "";
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const leftDays = Math.round((end - today.getTime()) / 86400000);
+  const pct = Math.max(0, Math.min(100, Math.round((leftDays / totalDays) * 100)));
+  const cls = leftDays < 0 || m.status === "expired" ? "expired" : m.status === "expiring" ? "expiring" : "normal";
+  let text = `剩余 ${pct}%`;
+  if (m.open_state === "finished") text = "已用完";
+  else if (leftDays < 0) text = "已过期";
+  const months = m.shelf_life_months || Math.round(totalDays / 30.44);
+  return `
+        <div class="shelf-bar" title="生产 ${escapeHtml(m.production_date)} · 保质期 ${months} 个月">
+          <span class="shelf-track"><i class="shelf-fill ${cls}" style="width:${pct}%"></i></span>
+          <span class="shelf-pct ${cls}">${text}</span>
+        </div>`;
+}
+
 function renderList() {
   const container = $("medList");
   const empty = $("emptyState");
@@ -299,6 +321,7 @@ function renderList() {
           ${m.remark ? `<div class="med-remark">${escapeHtml(m.remark)}</div>` : ""}
         </div>
       </div>
+      ${shelfBarHtml(m)}
       <div class="med-bottom">
         <div class="qty-control">
           <button class="qty-btn" data-action="minus" ${m.quantity <= 0 ? "disabled" : ""}>−</button>
@@ -378,8 +401,44 @@ function isValidDate(v) {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
-function initDateFields() {
-  document.querySelectorAll(".date-field").forEach((wrap) => {
+// ---------- 保质期换算 ----------
+function dateStamp(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
+function addMonths(iso, months) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const total = m - 1 + months;
+  const year = y + Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const lastDay = new Date(year, month, 0).getDate();
+  return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(d, lastDay)).padStart(2, "0")}`;
+}
+
+function monthsBetween(prod, expiry) {  if (!isValidDate(prod) || !isValidDate(expiry)) return "";
+  for (let i = 1; i <= 120; i += 1) {
+    if (addMonths(prod, i) === expiry) return i;
+  }
+  return "";
+}
+
+function setDateField(id, value) {
+  const text = $(id);
+  if (!text) return;
+  text.value = value || "";
+  const native = text.closest(".date-field")?.querySelector(".date-native");
+  if (native) native.value = isValidDate(text.value) ? text.value : "";
+}
+
+function syncExpiryFromShelfLife() {
+  const prod = $("fProd").value;
+  const months = parseInt($("fShelfLife").value, 10);
+  if (!isValidDate(prod) || !months || months <= 0) return;
+  setDateField("fExpiry", addMonths(prod, months));
+}
+
+function initDateFields() {  document.querySelectorAll(".date-field").forEach((wrap) => {
     const text = wrap.querySelector(".date-text");
     const native = wrap.querySelector(".date-native");
     if (!text || !native) return;
@@ -430,6 +489,10 @@ function openForm(med) {
   $("fBarcode").value = med ? med.barcode : "";
   $("fTrace").value = med ? med.trace_code : "";
   $("fProd").value = med && med.production_date ? med.production_date : "";
+  $("fShelfLife").value = med && med.shelf_life_months ? med.shelf_life_months : "";
+  if (!$("fShelfLife").value && med && med.production_date && med.expiry_date) {
+    $("fShelfLife").value = monthsBetween(med.production_date, med.expiry_date);
+  }
   $("fExpiry").value = med && med.expiry_date ? med.expiry_date : "";
   $("fQty").value = med ? med.quantity : 1;
   $("fImage").value = med ? med.image_url : "";
@@ -450,6 +513,7 @@ function collectForm() {
     barcode: $("fBarcode").value.trim(),
     trace_code: $("fTrace").value.trim(),
     production_date: $("fProd").value || null,
+    shelf_life_months: $("fShelfLife").value ? parseInt($("fShelfLife").value, 10) : null,
     expiry_date: $("fExpiry").value || null,
     quantity: parseInt($("fQty").value, 10) || 0,
     image_url: $("fImage").value.trim(),
@@ -875,6 +939,9 @@ function applyCodeToForm(result) {
   }
   if (result.expiry_date && !$("fExpiry").value) $("fExpiry").value = result.expiry_date;
   if (result.production_date && !$("fProd").value) $("fProd").value = result.production_date;
+  if ($("fProd").value && $("fExpiry").value && !$("fShelfLife").value) {
+    $("fShelfLife").value = monthsBetween($("fProd").value, $("fExpiry").value);
+  }
   if (result.batch_no) {
     $("fRemark").value = ($("fRemark").value ? $("fRemark").value + " " : "") + "批号：" + result.batch_no;
   }
@@ -888,6 +955,7 @@ function prefillAndOpen(result) {
   $("fSource").value = result.source_channel || "";
   $("fProd").value = result.production_date || "";
   $("fExpiry").value = result.expiry_date || "";
+  $("fShelfLife").value = monthsBetween(result.production_date, result.expiry_date);
   $("fImage").value = result.image_url || "";
   $("fDaysAfterOpen").value = result.days_after_open || "";
   $("fRemark").value = result.remark || "";
@@ -959,6 +1027,8 @@ function bindEvents() {
 
   // 药品图片上传（手机拍照，本地存储，不经第三方 API）
   initDateFields();
+  $("fProd").addEventListener("input", syncExpiryFromShelfLife);
+  $("fShelfLife").addEventListener("input", syncExpiryFromShelfLife);
   $("fImageFile").addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;

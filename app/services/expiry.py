@@ -1,6 +1,32 @@
 """过期计算与状态判定。"""
+import calendar
 from datetime import date, timedelta
 from typing import Optional
+
+
+def add_months(day: date, months: int) -> date:
+    """按整月偏移；目标月没有这一天时取该月最后一天。"""
+    total = day.month - 1 + int(months)
+    year = day.year + total // 12
+    month = total % 12 + 1
+    return date(year, month, min(day.day, calendar.monthrange(year, month)[1]))
+
+
+def expiry_from_shelf_life(production: Optional[date], months: Optional[int]) -> Optional[date]:
+    """生产日期 + 保质期月数 = 有效期至。"""
+    if not production or not months or months <= 0:
+        return None
+    return add_months(production, months)
+
+
+def shelf_life_months(production: Optional[date], expiry: Optional[date]) -> Optional[int]:
+    """由生产日期和有效期反推保质期月数；对不上整数月时返回 None。"""
+    if not production or not expiry:
+        return None
+    for months in range(1, 121):
+        if add_months(production, months) == expiry:
+            return months
+    return None
 
 
 def days_left(expiry: Optional[date], today: Optional[date] = None) -> Optional[int]:

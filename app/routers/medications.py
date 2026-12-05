@@ -11,9 +11,32 @@ from ..database import get_db
 from ..models import Medication
 from ..schemas import MedicationCreate, MedicationOut, MedicationUpdate
 from ..services import settings_store
-from ..services.expiry import days_left, status_of, effective_expiry
+from ..services.expiry import (
+    days_left,
+    effective_expiry,
+    expiry_from_shelf_life,
+    shelf_life_months as derive_months,
+    status_of,
+)
 
 router = APIRouter(prefix="/api/medications", tags=["medications"])
+
+
+def _fill_expiry(data: dict, production=None, months=None, expiry=None, derive_missing=False) -> dict:
+    """补全有效期与保质期月数：二者填了任意一个，另一个就能推出来。"""
+    prod = data.get("production_date", production)
+    shelf = data.get("shelf_life_months", months)
+    exp = data.get("expiry_date", expiry)
+    shelf_set = "shelf_life_months" in data
+    exp_set = "expiry_date" in data
+
+    # 只有保质期（或只改了保质期）时，有效期按它算
+    if shelf and (not exp or (shelf_set and not exp_set)):
+        data["expiry_date"] = expiry_from_shelf_life(prod, shelf)
+    # 有有效期没有保质期时，能对上整数月就补上月数
+    elif exp and not shelf and (not shelf_set or derive_missing):
+        data["shelf_life_months"] = derive_months(prod, exp)
+    return data
 
 
 def _to_out(med: Medication, threshold: int) -> MedicationOut:
@@ -105,7 +128,8 @@ def get_medication(med_id: int, db: Session = Depends(get_db)):
 
 @router.post("", response_model=MedicationOut, status_code=201)
 def create_medication(payload: MedicationCreate, db: Session = Depends(get_db)):
-    med = Medication(**payload.model_dump())
+    data = _fill_expiry(payload.model_dump(), derive_missing=True)
+    med = Medication(**data)
     # 新记录，清空已提醒状态
     med.notified_levels = "[]"
     db.add(med)
@@ -121,6 +145,7 @@ def update_medication(med_id: int, payload: MedicationUpdate, db: Session = Depe
     if not med:
         raise HTTPException(status_code=404, detail="药品不存在")
     data = payload.model_dump(exclude_unset=True)
+    data = _fill_expiry(data, med.production_date, med.shelf_life_months, med.expiry_date)
     expiry_changed = "expiry_date" in data and data["expiry_date"] != med.expiry_date
     for key, value in data.items():
         setattr(med, key, value)

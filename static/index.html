@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>家庭药品管理</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2334C759'/%3E%3Cg transform='rotate(-45 32 32)'%3E%3Crect x='13' y='24' width='38' height='16' rx='8' fill='none' stroke='%23fff' stroke-width='4.5'/%3E%3Cpath d='M32 24v16' stroke='%23fff' stroke-width='4.5'/%3E%3C/g%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/style.css?v=1.8.0" />
+  <link rel="stylesheet" href="/static/css/style.css?v=1.9.0" />
 </head>
 <body>
 
@@ -365,6 +365,16 @@
               </span>
             </div>
           </label>
+          <label>保质期（月）
+            <input type="number" id="fShelfLife" min="1" max="120" inputmode="numeric" list="shelfLifeOptions" placeholder="如 24" />
+            <datalist id="shelfLifeOptions">
+              <option value="6"></option>
+              <option value="12"></option>
+              <option value="18"></option>
+              <option value="24"></option>
+              <option value="36"></option>
+            </datalist>
+          </label>
           <label>有效期至
             <div class="date-field">
               <input type="text" id="fExpiry" class="date-text" inputmode="numeric" maxlength="10" placeholder="YYYY-MM-DD" autocomplete="off" spellcheck="false" />
@@ -378,6 +388,7 @@
             <input type="number" id="fQty" min="0" value="1" />
           </label>
         </div>
+        <p class="field-hint">填了生产日期和保质期，有效期至按整月自动算好，也可以直接改。</p>
       </div>
 
       <div class="group">
@@ -527,7 +538,7 @@
 
 <script src="/static/vendor/zxing.min.js"></script>
 <script src="/static/vendor/html5-qrcode.min.js"></script>
-<script src="/static/js/scanner.js?v=1.8.0"></script>
-<script src="/static/js/app.js?v=1.8.0"></script>
+<script src="/static/js/scanner.js?v=1.9.0"></script>
+<script src="/static/js/app.js?v=1.9.0"></script>
 </body>
 </html>

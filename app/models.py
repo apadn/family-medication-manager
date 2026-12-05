@@ -20,6 +20,7 @@ class Medication(Base):
     manufacturer = Column(String(200), default="")                # 生产厂家
     source = Column(String(200), default="")                      # 来源（购买渠道/医院等）
     production_date = Column(Date, nullable=True)                 # 生产日期
+    shelf_life_months = Column(Integer, nullable=True)            # 保质期（月）
     expiry_date = Column(Date, nullable=True, index=True)         # 有效期/过期日期
     quantity = Column(Integer, default=1)                         # 库存数量
     image_url = Column(String(500), default="")                   # 药品图片

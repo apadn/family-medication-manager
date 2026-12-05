@@ -2,7 +2,7 @@
 import os
 import threading
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 # 数据目录：容器内为 /app/data，本地运行相对项目根 data/
@@ -35,6 +35,17 @@ def get_db():
         db.close()
 
 
+def _ensure_columns():
+    """给旧库补上后来新增的列，避免升级后读表报错。"""
+    insp = inspect(engine)
+    if "medications" not in insp.get_table_names():
+        return
+    columns = {col["name"] for col in insp.get_columns("medications")}
+    if "shelf_life_months" not in columns:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE medications ADD COLUMN shelf_life_months INTEGER"))
+
+
 def init_db():
     """建表并保证内置默认数据存在。
 
@@ -48,4 +59,5 @@ def init_db():
         # 延迟导入，避免循环依赖
         from . import models  # noqa: F401
         Base.metadata.create_all(bind=engine)
+        _ensure_columns()
         _initialized = True

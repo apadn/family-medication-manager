@@ -14,6 +14,7 @@ class MedicationBase(BaseModel):
     manufacturer: str = ""
     source: str = ""
     production_date: Optional[date] = None
+    shelf_life_months: Optional[int] = None
     expiry_date: Optional[date] = None
     quantity: int = 1
     image_url: str = ""
@@ -35,6 +36,7 @@ class MedicationUpdate(BaseModel):
     manufacturer: Optional[str] = None
     source: Optional[str] = None
     production_date: Optional[date] = None
+    shelf_life_months: Optional[int] = None
     expiry_date: Optional[date] = None
     quantity: Optional[int] = None
     image_url: Optional[str] = None
@@ -55,6 +57,7 @@ class MedicationOut(BaseModel):
     manufacturer: str = ""
     source: str = ""
     production_date: Optional[date] = None
+    shelf_life_months: Optional[int] = None
     expiry_date: Optional[date] = None
     quantity: int = 1
     image_url: str = ""
