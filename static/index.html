@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>家庭药品管理</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2334C759'/%3E%3Cg transform='rotate(-45 32 32)'%3E%3Crect x='13' y='24' width='38' height='16' rx='8' fill='none' stroke='%23fff' stroke-width='4.5'/%3E%3Cpath d='M32 24v16' stroke='%23fff' stroke-width='4.5'/%3E%3C/g%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/style.css?v=1.12.0" />
+  <link rel="stylesheet" href="/static/css/style.css?v=1.13.0" />
 </head>
 <body>
 
@@ -72,6 +72,12 @@
   <symbol id="i-check" viewBox="0 0 24 24">
     <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
     <path d="M8 12.2l2.7 2.7 5.3-5.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-download" viewBox="0 0 24 24">
+    <path d="M12 4v11m0 0 4-4m-4 4-4-4M4.8 18.5v1.2h14.4v-1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24">
+    <path d="M12 19V8m0 0 4 4m-4-4-4 4M4.8 5.5V4.3h14.4v1.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
   </symbol>
   <symbol id="i-layers" viewBox="0 0 24 24">
     <path d="M12 3.6 20.2 8 12 12.4 3.8 8 12 3.6Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
@@ -554,6 +560,22 @@
         <p class="field-hint">优先级：药箱记录 → 内置条码库 → 自定义 API → 内置离线库 → OpenFDA。</p>
       </div>
 
+      <div class="group">
+        <div class="group-title">数据备份</div>
+        <div class="data-actions">
+          <button type="button" class="btn small tonal" id="btnExportCsv"><svg><use href="#i-download"/></svg>导出 CSV</button>
+          <button type="button" class="btn small tonal" id="btnImportCsv"><svg><use href="#i-upload"/></svg>导入 CSV</button>
+          <a class="data-link" id="linkTemplate" href="/api/data/template">下载模板</a>
+        </div>
+        <label class="switch-row">
+          <span>导入前清空现有记录</span>
+          <input type="checkbox" id="sImportReplace" class="switch" />
+        </label>
+        <p class="field-hint">一药一盒一行，Excel / WPS / Numbers 直接打开编辑。重复判定：优先追溯码，其次条码 + 生产日期，都没有时看整行内容。</p>
+        <input type="file" id="importFile" accept=".csv,text/csv" hidden />
+        <div class="import-result" id="importResult" hidden></div>
+      </div>
+
       <div class="form-actions">
         <button type="button" class="btn plain" id="btnTestNotify">测试通知</button>
         <button type="button" class="btn plain" id="btnRunCheck">立即检查</button>
@@ -567,7 +589,7 @@
 
 <script src="/static/vendor/zxing.min.js"></script>
 <script src="/static/vendor/html5-qrcode.min.js"></script>
-<script src="/static/js/scanner.js?v=1.12.0"></script>
-<script src="/static/js/app.js?v=1.12.0"></script>
+<script src="/static/js/scanner.js?v=1.13.0"></script>
+<script src="/static/js/app.js?v=1.13.0"></script>
 </body>
 </html>

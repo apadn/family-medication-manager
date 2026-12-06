@@ -1569,6 +1569,38 @@ input.switch:checked::after { transform: translateX(20px); }
 }
 .password-block .btn { height: 38px; white-space: nowrap; }
 
+/* 数据备份 */
+.data-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.data-actions .btn { display: inline-flex; align-items: center; gap: 5px; }
+.data-link {
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--tint);
+  text-decoration: none;
+}
+.data-link:hover { text-decoration: underline; }
+
+.import-result {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--fill);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--label-2);
+}
+.import-result b { color: var(--label); font-weight: 600; }
+.import-result .err-line {
+  margin-top: 4px;
+  color: var(--red);
+  font-size: 12px;
+}
+
 /* ============================== Toast ============================== */
 
 .toast {

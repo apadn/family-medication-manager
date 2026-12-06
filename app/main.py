@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from .database import init_db
-from .routers import auth, lookup, medications
+from .routers import auth, data_io, lookup, medications
 from .services import auth as auth_service
 from .services.scheduler import shutdown_scheduler, start_scheduler
 
@@ -69,6 +69,7 @@ async def require_login(request: Request, call_next):
 
 app.include_router(auth.router)
 app.include_router(medications.router)
+app.include_router(data_io.router)
 app.include_router(lookup.router)
 
 

@@ -1358,6 +1358,8 @@ async function openSettings() {
     $("sOpenfdaEnabled").checked = s.openfda_enabled;
     $("userNameLabel").textContent = state.user || "—";
     $("accountAvatar").textContent = (state.user || "?").slice(0, 1);
+    $("importResult").hidden = true;
+    $("importResult").innerHTML = "";
     openModal("settingsModal");
   } catch (e) {
     showToast("读取设置失败：" + e.message, "error");
@@ -1388,6 +1390,69 @@ async function saveSettings(e) {
   }
 }
 
+// ---------- 数据导入导出 ----------
+async function exportCsv() {
+  try {
+    const resp = await fetch("/api/data/export");
+    if (resp.status === 401) { Auth.onUnauthorized(); return; }
+    if (!resp.ok) throw new Error(`导出失败 (${resp.status})`);
+    const blob = await resp.blob();
+    const match = (resp.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = match ? match[1] : "family-medications.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    showToast("已导出 CSV", "success");
+  } catch (e) {
+    showToast(e.message || "导出失败", "error");
+  }
+}
+
+async function importCsv(file) {
+  const replace = $("sImportReplace").checked;
+  if (replace && !confirm("导入会先清空药箱里现有的全部记录，确定继续吗？")) return;
+
+  const box = $("importResult");
+  box.hidden = false;
+  box.textContent = "正在导入…";
+  const form = new FormData();
+  form.append("file", file);
+  try {
+    const resp = await fetch(`/api/data/import?mode=${replace ? "replace" : "append"}`, {
+      method: "POST",
+      body: form,
+    });
+    if (resp.status === 401) { Auth.onUnauthorized(); return; }
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.detail || `导入失败 (${resp.status})`);
+
+    const parts = [`共 ${data.total} 行`];
+    if (data.added) parts.push(`新增 ${data.added} 条`);
+    if (data.skipped) parts.push(`跳过重复 ${data.skipped} 条`);
+    if (data.failed) parts.push(`失败 ${data.failed} 行`);
+    box.innerHTML = `<b>${data.added ? "导入完成" : "没有新增记录"}</b> · ${escapeHtml(parts.join(" · "))}`;
+    if (data.errors && data.errors.length) {
+      box.innerHTML += data.errors
+        .map((e) => `<div class="err-line">第 ${e.row} 行：${escapeHtml(e.message)}</div>`)
+        .join("");
+      if (data.failed > data.errors.length) {
+        box.innerHTML += `<div class="err-line">其余 ${data.failed - data.errors.length} 行也有问题，未逐条列出</div>`;
+      }
+    }
+    showToast(data.added ? `已导入 ${data.added} 条` : "没有新增记录", data.added ? "success" : "");
+    await refreshAll();
+  } catch (e) {
+    box.innerHTML = `<span class="err-line">${escapeHtml(e.message || "导入失败")}</span>`;
+    showToast(e.message || "导入失败", "error");
+  } finally {
+    $("importFile").value = "";
+  }
+}
+
 // ---------- 事件绑定 ----------
 function bindEvents() {
   $("authForm").addEventListener("submit", (e) => Auth.submit(e));
@@ -1402,6 +1467,14 @@ function bindEvents() {
   $("settingsForm").addEventListener("submit", saveSettings);
   $("btnLogout").addEventListener("click", () => Auth.logout());
   $("btnChangePwd").addEventListener("click", () => Auth.changePassword());
+
+  // 数据备份：导出走下载，导入选文件后直接上传
+  $("btnExportCsv").addEventListener("click", exportCsv);
+  $("btnImportCsv").addEventListener("click", () => $("importFile").click());
+  $("importFile").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) importCsv(file);
+  });
 
   // 药品图片上传（手机拍照，本地存储，不经第三方 API）
   initDateFields();
