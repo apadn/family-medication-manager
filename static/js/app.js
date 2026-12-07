@@ -327,6 +327,15 @@ function renderList() {
   const empty = $("emptyState");
   if (!state.list.length) {
     container.innerHTML = "";
+    // 搜索 / 筛选没命中，别显示「还没有药品记录」
+    const kw = state.keyword;
+    const filtered = kw || state.statusFilter !== "all";
+    $("emptyTitle").textContent = kw ? "没有找到这个码" : filtered ? "这个分类下没有药品" : "还没有药品记录";
+    $("emptyHint").textContent = kw
+      ? "换个名称试试，或点右侧扫码重新扫一次"
+      : filtered
+        ? "换一个分类看看"
+        : "点击「扫一扫」或「添加」，开始建立家庭药箱";
     empty.hidden = false;
     return;
   }
@@ -898,6 +907,8 @@ function initNameSuggest() {
 // ---------- 扫描 ----------
 let scanHandled = false;
 let pendingScan = null;
+/** add：扫码录入；search：扫码在药箱里找 */
+let scanMode = "add";
 let scanHintTimer = 0;
 
 /** 对着几秒还没结果时给一句可操作的提示，避免干等 */
@@ -1003,7 +1014,8 @@ function handleScanIssue(issue) {
   showScanTip(issue.message, (issue.hint || "") + "。也可以点「拍照 / 选图」直接拍药盒，或手动输入编码。");
 }
 
-async function openScan() {
+async function openScan(mode = "add") {
+  scanMode = mode === "search" ? "search" : "add";
   scanHandled = false;
   pendingScan = null;
   $("manualCode").value = "";
@@ -1063,6 +1075,11 @@ async function onScanResult(code, shotUrl) {
   clearScanHint();
   scanBeep();
 
+  if (scanMode === "search") {
+    await scanSearchResult(code, shotUrl);
+    return;
+  }
+
   const shot = shotUrl || Scanner.snapshot();
   if (shot) {
     $("scanShot").src = shot;
@@ -1082,6 +1099,57 @@ async function onScanResult(code, shotUrl) {
   await Scanner.stop();
   hideScanOverlay();
   renderScanResult(result, code);
+}
+
+/** 桌面与移动两个搜索框同步填值（扫码搜索用） */
+function syncSearchBoxes(val) {
+  [$("searchInput"), $("searchInputMac")].forEach((input) => {
+    if (input) input.value = val;
+  });
+  const clear = $("clearSearch");
+  if (clear) clear.hidden = !val;
+}
+
+/** 扫码搜索：只查药箱，命中就把码填进搜索框并弹出这盒的详情 */
+async function scanSearchResult(code, shotUrl) {
+  const raw = String(code || "");
+  if (/^https?:\/\//i.test(raw) || /^www\./i.test(raw) || raw.includes("://")) {
+    closeModal("scanModal");
+    scanMode = "add";
+    showToast("这是网页二维码，不是药品码", "error");
+    return;
+  }
+
+  const shot = shotUrl || Scanner.snapshot();
+  if (shot) {
+    $("scanShot").src = shot;
+    $("scanShot").hidden = false;
+  }
+  setScanStage("");
+  showScanOverlay("正在药箱里查找…");
+
+  let rows = [];
+  try {
+    rows = await API.list({ q: raw });
+  } catch (e) {
+    rows = [];
+  }
+  await Scanner.stop();
+  hideScanOverlay();
+  closeModal("scanModal");
+  scanMode = "add";
+
+  syncSearchBoxes(raw);
+  state.keyword = raw;
+  await loadList();
+
+  if (!rows || !rows.length) {
+    showToast("药箱里没有 " + raw, "error");
+    return;
+  }
+
+  const hit = rows.find((m) => m.trace_code === raw || m.barcode === raw) || rows[0];
+  openDetail(hit);
 }
 
 const SCAN_SOURCE_LABEL = {
@@ -1458,7 +1526,8 @@ function bindEvents() {
   $("authForm").addEventListener("submit", (e) => Auth.submit(e));
   $("authSwitch").addEventListener("click", () => Auth.show(Auth.mode === "login" ? "register" : "login"));
 
-  document.querySelectorAll(".js-scan").forEach((b) => b.addEventListener("click", openScan));
+  document.querySelectorAll(".js-scan").forEach((b) => b.addEventListener("click", () => openScan("add")));
+  document.querySelectorAll(".js-scan-search").forEach((b) => b.addEventListener("click", () => openScan("search")));
   document.querySelectorAll(".js-add").forEach((b) => b.addEventListener("click", () => openForm(null)));
   $("btnSettings").addEventListener("click", openSettings);
   $("btnAccount").addEventListener("click", openSettings);
@@ -1722,7 +1791,7 @@ function bindEvents() {
   $("btnUseResult").addEventListener("click", applyPendingScan);
   $("btnRescan").addEventListener("click", async () => {
     hideScanResult();
-    await openScan();
+    await openScan(scanMode);
   });
   // 没查到时的按名称补录
   $("btnSearchDrug").addEventListener("click", runDrugSearch);

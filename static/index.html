@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>家庭药品管理</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%2334C759'/%3E%3Cg transform='rotate(-45 32 32)'%3E%3Crect x='13' y='24' width='38' height='16' rx='8' fill='none' stroke='%23fff' stroke-width='4.5'/%3E%3Cpath d='M32 24v16' stroke='%23fff' stroke-width='4.5'/%3E%3C/g%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="/static/css/style.css?v=1.13.1" />
+  <link rel="stylesheet" href="/static/css/style.css?v=1.13.2" />
 </head>
 <body>
 
@@ -216,6 +216,7 @@
         <div class="mac-search">
           <svg class="search-icon"><use href="#i-search"/></svg>
           <input type="text" id="searchInputMac" class="js-search" placeholder="搜索名称、条码或追溯码" />
+          <button type="button" class="search-scan js-scan-search" title="扫码搜索" aria-label="扫码搜索"><svg><use href="#i-scan"/></svg></button>
         </div>
         <button class="mbtn js-scan"><svg><use href="#i-scan"/></svg>扫一扫</button>
         <button class="mbtn primary js-add"><svg><use href="#i-plus"/></svg>添加</button>
@@ -228,6 +229,7 @@
           <svg class="search-icon"><use href="#i-search"/></svg>
           <input type="text" id="searchInput" class="js-search" placeholder="名称 / 条码 / 追溯码" />
           <button class="clear-btn" id="clearSearch" hidden aria-label="清空">×</button>
+          <button type="button" class="search-scan js-scan-search" title="扫码搜索" aria-label="扫码搜索"><svg><use href="#i-scan"/></svg></button>
         </div>
         <div class="toolbar-actions">
           <button class="btn primary js-scan" id="btnScan"><svg><use href="#i-scan"/></svg>扫一扫</button>
@@ -261,8 +263,8 @@
       <div class="med-list" id="medList"></div>
       <div class="empty-state" id="emptyState" hidden>
         <div class="empty-icon"><svg><use href="#i-box"/></svg></div>
-        <p class="empty-title">还没有药品记录</p>
-        <p class="empty-hint">点击「扫一扫」或「添加」，开始建立家庭药箱</p>
+        <p class="empty-title" id="emptyTitle">还没有药品记录</p>
+        <p class="empty-hint" id="emptyHint">点击「扫一扫」或「添加」，开始建立家庭药箱</p>
       </div>
     </main>
   </div>
@@ -589,7 +591,7 @@
 
 <script src="/static/vendor/zxing.min.js"></script>
 <script src="/static/vendor/html5-qrcode.min.js"></script>
-<script src="/static/js/scanner.js?v=1.13.1"></script>
-<script src="/static/js/app.js?v=1.13.1"></script>
+<script src="/static/js/scanner.js?v=1.13.2"></script>
+<script src="/static/js/app.js?v=1.13.2"></script>
 </body>
 </html>
